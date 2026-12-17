@@ -107,8 +107,8 @@ object EspnResponseMapper {
     val awayDto = competitors.firstOrNull { it.homeAway.equals("away", ignoreCase = true) } ?: competitors[0]
     val homeDto = competitors.firstOrNull { it.homeAway.equals("home", ignoreCase = true) } ?: competitors[1]
 
-    val awayScore = awayDto.score?.trim()?.toIntOrNull() ?: 0
-    val homeScore = homeDto.score?.trim()?.toIntOrNull() ?: 0
+    val awayScore = parseScoreInt(awayDto.score) ?: 0
+    val homeScore = parseScoreInt(homeDto.score) ?: 0
 
     val awayLeading = awayScore > homeScore
     val homeLeading = homeScore > awayScore
@@ -340,11 +340,11 @@ object EspnResponseMapper {
       schedule.team?.recordSummary?.trim()?.takeIf { it.isNotBlank() }
         ?: computeRecordFromEvents(teamExternalId, events)
 
-    val usableRecord =
-      if (!hasCompletedGames && isZeroRecord(rawRecord)) null else rawRecord
+    val hasRealRecord = rawRecord != null && !isZeroRecord(rawRecord)
+    val usableRecord = if (!hasCompletedGames && !hasRealRecord) null else rawRecord
 
     val usableStanding =
-      if (!hasCompletedGames && standing != null && isZeroRecord(rawRecord)) {
+      if (!hasCompletedGames && !hasRealRecord) {
         null
       } else {
         standing
@@ -411,8 +411,8 @@ object EspnResponseMapper {
         mine.winner == true -> wins++
         opponent?.winner == true -> losses++
         else -> {
-          val myScore = mine.score?.trim()?.toIntOrNull()
-          val oppScore = opponent?.score?.trim()?.toIntOrNull()
+          val myScore = parseScoreInt(mine.score)
+          val oppScore = parseScoreInt(opponent?.score)
           if (myScore != null && oppScore != null) {
             when {
               myScore > oppScore -> wins++
@@ -427,6 +427,11 @@ object EspnResponseMapper {
     val total = wins + losses + ties
     if (total == 0) return null
     return if (ties > 0) "$wins-$losses-$ties" else "$wins-$losses"
+  }
+
+  private fun parseScoreInt(raw: String?): Int? {
+    val clean = raw?.trim()?.takeIf { it.isNotBlank() } ?: return null
+    return clean.toIntOrNull() ?: clean.toDoubleOrNull()?.toInt()
   }
 
   fun extractScoreboardRecord(

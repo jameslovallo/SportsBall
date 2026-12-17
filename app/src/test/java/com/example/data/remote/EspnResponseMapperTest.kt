@@ -358,4 +358,121 @@ class EspnResponseMapperTest {
     assertNull(EspnResponseMapper.mapScheduleStanding(unstartedOffseason, teamExternalId = "6"))
     assertTrue(EspnResponseMapper.isZeroPlaceholderStanding("1st in AL Central • 0-0"))
   }
+
+  @Test
+  fun `moshi deserializes ESPN schedule JSON with object score and broadcast market`() {
+    val scheduleJson =
+      """
+      {
+        "season": { "year": 2025, "type": 2, "displayName": "2025" },
+        "team": {
+          "id": "127",
+          "displayName": "Michigan State Spartans",
+          "recordSummary": "5-7",
+          "standingSummary": "14th in Big Ten"
+        },
+        "events": [{
+          "id": "401628561",
+          "date": "2025-11-30T20:30Z",
+          "name": "Rutgers Scarlet Knights at Michigan State Spartans",
+          "shortName": "RUTG @ MSU",
+          "competitions": [{
+            "id": "401628561",
+            "date": "2025-11-30T20:30Z",
+            "competitors": [
+              {
+                "id": "127",
+                "homeAway": "home",
+                "winner": false,
+                "score": { "value": 14.0, "displayValue": "14" },
+                "team": { "id": "127", "displayName": "Michigan State Spartans", "abbreviation": "MSU" }
+              },
+              {
+                "id": "164",
+                "homeAway": "away",
+                "winner": true,
+                "score": { "value": 41.0, "displayValue": "41" },
+                "team": { "id": "164", "displayName": "Rutgers Scarlet Knights", "abbreviation": "RUTG" }
+              }
+            ],
+            "broadcasts": [
+              { "market": { "id": "1", "type": "National" }, "names": ["FS1"] }
+            ],
+            "status": {
+              "type": { "state": "post", "completed": true, "shortDetail": "Final" }
+            }
+          }]
+        }]
+      }
+      """
+        .trimIndent()
+
+    val parsed = moshi.adapter(EspnTeamScheduleResponse::class.java).fromJson(scheduleJson)
+    assertNotNull(parsed)
+    val event = parsed!!.events!!.first()
+    assertEquals(
+      "14",
+      event.competitions!!.first().competitors!!.first().score,
+    )
+    assertEquals(
+      "National",
+      event.competitions!!.first().broadcasts!!.first().market,
+    )
+    assertEquals(
+      "14th in Big Ten • 5-7",
+      EspnResponseMapper.mapScheduleStanding(parsed, teamExternalId = "127"),
+    )
+  }
+
+  @Test
+  fun `moshi deserializes ESPN team detail JSON with nextEvent object market and score`() {
+    val detailJson =
+      """
+      {
+        "team": {
+          "id": "6",
+          "displayName": "Detroit Tigers",
+          "standingSummary": "2nd in AL Central",
+          "record": {
+            "items": [{ "type": "total", "summary": "86-76" }]
+          },
+          "nextEvent": [{
+            "id": "401700001",
+            "date": "2026-03-26T17:10Z",
+            "competitions": [{
+              "id": "401700001",
+              "competitors": [
+                {
+                  "id": "6",
+                  "homeAway": "home",
+                  "score": { "value": 0.0, "displayValue": "0" },
+                  "team": { "id": "6", "displayName": "Detroit Tigers", "shortDisplayName": "Tigers" }
+                },
+                {
+                  "id": "5",
+                  "homeAway": "away",
+                  "score": { "value": 0.0, "displayValue": "0" },
+                  "team": { "id": "5", "displayName": "Cleveland Guardians", "shortDisplayName": "Guardians" }
+                }
+              ],
+              "broadcasts": [
+                { "market": { "id": "2", "type": "Home" }, "names": ["FanDuel SN DET"] }
+              ],
+              "status": {
+                "type": { "state": "pre", "shortDetail": "3/26 - 1:10 PM EDT" }
+              }
+            }]
+          }]
+        }
+      }
+      """
+        .trimIndent()
+
+    val parsed = moshi.adapter(EspnTeamDetailResponse::class.java).fromJson(detailJson)
+    assertNotNull(parsed?.team)
+    assertEquals("2nd in AL Central • 86-76", EspnResponseMapper.mapTeamStanding(parsed!!.team))
+    val next = EspnResponseMapper.mapNextGame("6", parsed.team!!.nextEvent.orEmpty())
+    assertNotNull(next)
+    assertEquals("vs Guardians", next!!.matchupDisplay)
+  }
 }

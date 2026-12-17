@@ -311,41 +311,33 @@ class SportsRepositoryImpl(
                           )
                       }
 
-                      if (standing == null || (nextGame == null && EspnResponseMapper.isZeroPlaceholderStanding(standing))) {
-                        val scheduleStanding =
+                      val isPlaceholderStanding = EspnResponseMapper.isZeroPlaceholderStanding(standing)
+                      if (standing == null || isPlaceholderStanding) {
+                        val currentScheduleStanding =
                           EspnResponseMapper.mapScheduleStanding(
                             schedule = currentSchedule,
                             teamExternalId = team.externalTeamId,
                             includeSeasonSuffix = false,
                           )
-                        if (scheduleStanding != null) {
-                          standing = scheduleStanding
+                        if (currentScheduleStanding != null) {
+                          standing = currentScheduleStanding
                         } else {
                           val currentYear =
                             currentSchedule?.season?.year
                               ?: Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.YEAR)
-                          val prevSchedule =
-                            try {
-                              espnApi.getTeamSchedule(
-                                team.sportSlug,
-                                team.leagueSlug,
-                                team.externalTeamId,
-                                season = currentYear - 1,
-                              )
-                            } catch (ce: CancellationException) {
-                              throw ce
-                            } catch (_: Exception) {
-                              null
-                            }
-                          val prevStanding =
-                            EspnResponseMapper.mapScheduleStanding(
-                              schedule = prevSchedule,
+
+                          val resolvedSeasonStanding =
+                            resolveFallbackScheduleStanding(
+                              sportSlug = team.sportSlug,
+                              leagueSlug = team.leagueSlug,
                               teamExternalId = team.externalTeamId,
-                              includeSeasonSuffix = true,
+                              currentYear = currentYear,
+                              currentSeasonType = currentSchedule?.season?.type,
                             )
-                          if (prevStanding != null) {
-                            standing = prevStanding
-                          } else if (EspnResponseMapper.isZeroPlaceholderStanding(standing)) {
+
+                          if (resolvedSeasonStanding != null) {
+                            standing = resolvedSeasonStanding
+                          } else if (isPlaceholderStanding) {
                             standing = null
                           }
                         }
@@ -475,4 +467,73 @@ class SportsRepositoryImpl(
         SearchCategoryGroup(sportName = sportName, leagues = leagueGroups)
       }
   }
+
+  private suspend fun resolveFallbackScheduleStanding(
+    sportSlug: String,
+    leagueSlug: String,
+    teamExternalId: String,
+    currentYear: Int,
+    currentSeasonType: Int?,
+  ): String? {
+    // 1. If default schedule was Postseason (type == 3) or Preseason (type == 1), check current year Regular Season (type == 2)
+    if (currentSeasonType != 2) {
+      val currentReg =
+        fetchScheduleSafely(sportSlug, leagueSlug, teamExternalId, season = currentYear, seasonType = 2)
+      EspnResponseMapper.mapScheduleStanding(
+          schedule = currentReg,
+          teamExternalId = teamExternalId,
+          includeSeasonSuffix = false,
+        )
+        ?.let { return it }
+    }
+
+    // 2. Check previous season Regular Season (type == 2), then default previous season
+    val prevReg =
+      fetchScheduleSafely(sportSlug, leagueSlug, teamExternalId, season = currentYear - 1, seasonType = 2)
+    EspnResponseMapper.mapScheduleStanding(
+        schedule = prevReg,
+        teamExternalId = teamExternalId,
+        includeSeasonSuffix = true,
+      )
+      ?.let { return it }
+
+    val prevDefault =
+      fetchScheduleSafely(sportSlug, leagueSlug, teamExternalId, season = currentYear - 1, seasonType = null)
+    EspnResponseMapper.mapScheduleStanding(
+        schedule = prevDefault,
+        teamExternalId = teamExternalId,
+        includeSeasonSuffix = true,
+      )
+      ?.let { return it }
+
+    // 3. Final fallback (year - 2) in case local system clock is ahead of real-world active season
+    val twoYearsBack =
+      fetchScheduleSafely(sportSlug, leagueSlug, teamExternalId, season = currentYear - 2, seasonType = 2)
+    return EspnResponseMapper.mapScheduleStanding(
+      schedule = twoYearsBack,
+      teamExternalId = teamExternalId,
+      includeSeasonSuffix = true,
+    )
+  }
+
+  private suspend fun fetchScheduleSafely(
+    sportSlug: String,
+    leagueSlug: String,
+    teamExternalId: String,
+    season: Int?,
+    seasonType: Int?,
+  ): com.example.data.remote.EspnTeamScheduleResponse? =
+    try {
+      espnApi.getTeamSchedule(
+        sport = sportSlug,
+        league = leagueSlug,
+        teamId = teamExternalId,
+        season = season,
+        seasonType = seasonType,
+      )
+    } catch (ce: CancellationException) {
+      throw ce
+    } catch (_: Exception) {
+      null
+    }
 }

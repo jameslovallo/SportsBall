@@ -11,7 +11,11 @@ object NetworkModule {
   private const val ESPN_BASE_URL = "https://site.api.espn.com/"
   private const val THESPORTSDB_BASE_URL = "https://www.thesportsdb.com/"
 
-  fun createMoshi(): Moshi = Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build()
+  fun createMoshi(): Moshi =
+    Moshi.Builder()
+      .add(String::class.java, FlexibleStringAdapter().nullSafe())
+      .addLast(KotlinJsonAdapterFactory())
+      .build()
 
   fun createOkHttpClient(): OkHttpClient =
     OkHttpClient.Builder()

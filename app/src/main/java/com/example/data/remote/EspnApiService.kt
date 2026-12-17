@@ -25,6 +25,7 @@ interface EspnApiService {
     @Path("league") league: String,
     @Path("teamId") teamId: String,
     @Query("season") season: Int? = null,
+    @Query("seasontype") seasonType: Int? = null,
   ): EspnTeamScheduleResponse = EspnTeamScheduleResponse()
 
   @GET("apis/site/v2/sports/{sport}/{league}/scoreboard")
