@@ -65,6 +65,32 @@ class SportsBallUiTest {
   }
 
   @Test
+  fun `empty state shows Find a team button below onboarding text and opens search`() {
+    var searchOpened = false
+
+    composeTestRule.setContent {
+      SportsBallTheme(dynamicColor = false) {
+        SportsBallScreen(
+          uiState = SportsBallUiState(isSearchActive = false, dashboardItems = emptyList()),
+          onOpenSearch = { searchOpened = true },
+          onCloseSearch = {},
+          onSearchQueryChange = {},
+          onToggleTeamFollow = {},
+          onRequestRemoveTeam = {},
+          onDismissRemoveTeam = {},
+          onConfirmRemoveTeam = {},
+        )
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("empty_teams_state").assertIsDisplayed()
+    composeTestRule.onNodeWithText("No teams followed yet").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("empty_find_team_button").assertIsDisplayed().performClick()
+    assertTrue(searchOpened)
+  }
+
+  @Test
   fun `search mode shows Find a team placeholder and grouped sport and league results only when searched`() {
     val lions =
       TeamSearchResult(

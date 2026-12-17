@@ -18,7 +18,8 @@
     <string name="label_win_probability">Win probability</string>
     <string name="label_scoring_play">SCORING PLAY</string>
     <string name="empty_teams_title">No teams followed yet</string>
-    <string name="empty_teams_subtitle">Tap + above to search teams across leagues worldwide.</string>
+    <string name="empty_teams_subtitle">Follow teams across leagues worldwide to track live scores, broadcasts, and key plays.</string>
+    <string name="action_find_a_team">Find a team</string>
     <string name="search_prompt_title">Search worldwide teams</string>
     <string name="search_prompt_subtitle">Search by team name, city, or mascot across NFL, NCAA Division 1, NBA, Premier League, and more.</string>
     <string name="search_no_results">No teams found for \"%1$s\"</string>

@@ -32,9 +32,11 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -42,8 +44,10 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SportsFootball
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -268,6 +272,7 @@ fun SportsBallScreen(
           collapsedEventIds = uiState.collapsedEventIds,
           notificationSettings = uiState.notificationSettings,
           isLoading = uiState.isLoadingDashboard,
+          onFindTeam = onOpenSearch,
           onRequestRemoveTeam = onRequestRemoveTeam,
           onToggleLiveGameExpanded = onToggleLiveGameExpanded,
           onToggleLiveGamePinned = onToggleLiveGamePinned,
@@ -330,6 +335,7 @@ private fun DashboardContent(
   collapsedEventIds: Set<String>,
   notificationSettings: NotificationSettingsState,
   isLoading: Boolean,
+  onFindTeam: () -> Unit,
   onRequestRemoveTeam: (FollowedTeam) -> Unit,
   onToggleLiveGameExpanded: (String) -> Unit,
   onToggleLiveGamePinned: (String) -> Unit,
@@ -343,7 +349,10 @@ private fun DashboardContent(
     }
 
     if (items.isEmpty()) {
-      EmptyTeamsState(modifier = Modifier.fillMaxSize())
+      EmptyTeamsState(
+        onFindTeam = onFindTeam,
+        modifier = Modifier.fillMaxSize(),
+      )
     } else {
       BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isWideScreen = maxWidth >= 600.dp
@@ -519,7 +528,10 @@ private fun LiveGameSection(
 }
 
 @Composable
-private fun EmptyTeamsState(modifier: Modifier = Modifier) {
+private fun EmptyTeamsState(
+  onFindTeam: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
   Box(
     contentAlignment = Alignment.Center,
     modifier = modifier.padding(32.dp).testTag("empty_teams_state"),
@@ -549,6 +561,19 @@ private fun EmptyTeamsState(modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
       )
+      Spacer(modifier = Modifier.height(24.dp))
+      Button(
+        onClick = onFindTeam,
+        modifier = Modifier.heightIn(min = 48.dp).testTag("empty_find_team_button"),
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.Search,
+          contentDescription = null,
+          modifier = Modifier.size(18.dp),
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(text = stringResource(R.string.action_find_a_team))
+      }
     }
   }
 }
