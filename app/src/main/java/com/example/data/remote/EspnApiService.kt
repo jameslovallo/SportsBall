@@ -17,7 +17,7 @@ interface EspnApiService {
     @Path("sport") sport: String,
     @Path("league") league: String,
     @Path("teamId") teamId: String,
-  ): EspnTeamDetailResponse = EspnTeamDetailResponse()
+  ): EspnTeamDetailResponse
 
   @GET("apis/site/v2/sports/{sport}/{league}/teams/{teamId}/schedule")
   suspend fun getTeamSchedule(
@@ -26,7 +26,7 @@ interface EspnApiService {
     @Path("teamId") teamId: String,
     @Query("season") season: Int? = null,
     @Query("seasontype") seasonType: Int? = null,
-  ): EspnTeamScheduleResponse = EspnTeamScheduleResponse()
+  ): EspnTeamScheduleResponse
 
   @GET("apis/site/v2/sports/{sport}/{league}/scoreboard")
   suspend fun getScoreboard(

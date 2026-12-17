@@ -26,6 +26,7 @@ import com.example.data.remote.EspnScheduleTeamDto
 import com.example.data.remote.EspnTeamScheduleResponse
 import com.example.data.remote.EspnWinProbabilityDto
 import com.example.data.remote.TheSportsDbApiService
+import com.example.data.remote.TheSportsDbEventsResponse
 import com.example.data.remote.TheSportsDbSearchTeamsResponse
 import com.example.data.remote.TheSportsDbTeamDto
 import com.example.domain.model.DataSource
@@ -238,6 +239,9 @@ class SportsRepositoryImplTest {
           TheSportsDbSearchTeamsResponse(teams = emptyList())
         }
       }
+
+      override suspend fun getNextEvents(teamId: String): TheSportsDbEventsResponse =
+        TheSportsDbEventsResponse(events = emptyList())
     }
 
   @Test

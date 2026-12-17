@@ -309,8 +309,9 @@ class SportsRepositoryImpl(
                         schedule = currentSchedule,
                         upcomingEvent = upcomingEvent,
                       ) ||
-                        (upcomingEvent == null &&
-                          currentSchedule?.season?.type != 1 &&
+                        (currentSchedule != null &&
+                          upcomingEvent == null &&
+                          currentSchedule.season?.type != 1 &&
                           currentStanding == null)
 
                     if (seasonEnded) {

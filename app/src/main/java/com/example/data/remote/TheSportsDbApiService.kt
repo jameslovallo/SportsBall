@@ -8,6 +8,5 @@ interface TheSportsDbApiService {
   suspend fun searchTeams(@Query("t") query: String): TheSportsDbSearchTeamsResponse
 
   @GET("api/v1/json/3/eventsnext.php")
-  suspend fun getNextEvents(@Query("id") teamId: String): TheSportsDbEventsResponse =
-    TheSportsDbEventsResponse()
+  suspend fun getNextEvents(@Query("id") teamId: String): TheSportsDbEventsResponse
 }
