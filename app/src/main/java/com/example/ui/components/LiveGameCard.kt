@@ -26,9 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
@@ -87,41 +85,6 @@ fun LiveGameCard(
         Modifier.fillMaxWidth()
           .background(neutralSurface)
           .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-          .drawBehind {
-            val w = size.width
-            val h = size.height
-            val leftRadius = (maxOf(w * 0.65f, h * 0.85f)).coerceAtLeast(1f)
-            val rightRadius = (maxOf(w * 0.65f, h * 0.85f)).coerceAtLeast(1f)
-
-            // Left team subtle accent fading toward edges
-            drawRect(
-              brush =
-                Brush.radialGradient(
-                  colorStops =
-                    arrayOf(
-                      0.0f to awayColor.copy(alpha = 0.28f),
-                      0.55f to awayColor.copy(alpha = 0.12f),
-                      1.0f to Color.Transparent,
-                    ),
-                  center = Offset(w * 0.22f, h * 0.42f),
-                  radius = leftRadius,
-                )
-            )
-            // Right team subtle accent fading toward edges
-            drawRect(
-              brush =
-                Brush.radialGradient(
-                  colorStops =
-                    arrayOf(
-                      0.0f to homeColor.copy(alpha = 0.28f),
-                      0.55f to homeColor.copy(alpha = 0.12f),
-                      1.0f to Color.Transparent,
-                    ),
-                  center = Offset(w * 0.78f, h * 0.42f),
-                  radius = rightRadius,
-                )
-            )
-          }
           .padding(horizontal = 16.dp, vertical = 18.dp),
     ) {
       // Split matchup area: Away (left) | Diagonal separator + VS + Clock (center) | Home (right)
@@ -165,6 +128,7 @@ fun LiveGameCard(
           TeamScoreColumn(
             team = game.awayTeam,
             accentColor = awayColor,
+            parentSurfaceColor = neutralSurface,
             scoreTestTag = "away_score_${game.eventId}",
             modifier = Modifier.weight(1f),
           )
@@ -198,6 +162,7 @@ fun LiveGameCard(
           TeamScoreColumn(
             team = game.homeTeam,
             accentColor = homeColor,
+            parentSurfaceColor = neutralSurface,
             scoreTestTag = "home_score_${game.eventId}",
             modifier = Modifier.weight(1f),
           )
@@ -223,6 +188,7 @@ fun LiveGameCard(
 private fun TeamScoreColumn(
   team: GameTeam,
   accentColor: Color,
+  parentSurfaceColor: Color,
   scoreTestTag: String,
   modifier: Modifier = Modifier,
 ) {
@@ -236,6 +202,8 @@ private fun TeamScoreColumn(
       teamName = team.name,
       accentColor = accentColor,
       size = 84.dp,
+      primaryHex = team.primaryColorHex,
+      parentSurfaceColor = parentSurfaceColor,
     )
     Spacer(modifier = Modifier.height(12.dp))
     Text(

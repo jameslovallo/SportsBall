@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -14,11 +16,12 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -28,6 +31,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.DataSource
 import com.example.domain.model.FollowedTeam
+import com.example.ui.theme.LogoContrastAnalyzer
 import com.example.ui.theme.SportsBallTheme
 import com.example.ui.theme.TeamColorUtils
 
@@ -39,24 +43,64 @@ fun IdleTeamCard(
   modifier: Modifier = Modifier,
 ) {
   val neutralSurface = MaterialTheme.colorScheme.surfaceContainerHighest
+  val isDarkTheme = isSystemInDarkTheme()
   val accentColor =
     TeamColorUtils.resolveTeamAccentColor(
       primaryHex = team.primaryColorHex,
       alternateHex = team.alternateColorHex,
-      isDarkTheme = isSystemInDarkTheme(),
+      isDarkTheme = isDarkTheme,
       fallback = MaterialTheme.colorScheme.primary,
     )
+
+  var logoProfile by remember(team.logoUrl) {
+    mutableStateOf(LogoContrastAnalyzer.getCachedProfile(team.logoUrl))
+  }
+
+  val targetPalette =
+    remember(logoProfile, team.primaryColorHex, team.alternateColorHex, isDarkTheme, neutralSurface, team.logoUrl) {
+      if (team.logoUrl.isNullOrBlank() || logoProfile == null) {
+        LogoContrastAnalyzer.resolveCardPalette(
+          profile = null,
+          primaryHex = null,
+          alternateHex = null,
+          isDarkTheme = isDarkTheme,
+          neutralSurface = neutralSurface,
+        )
+      } else {
+        LogoContrastAnalyzer.resolveCardPalette(
+          profile = logoProfile,
+          primaryHex = team.primaryColorHex,
+          alternateHex = team.alternateColorHex,
+          isDarkTheme = isDarkTheme,
+          neutralSurface = neutralSurface,
+        )
+      }
+    }
+
+  val animatedBgColor by
+    animateColorAsState(
+      targetValue = targetPalette.backgroundColor,
+      animationSpec = tween(durationMillis = 240),
+      label = "idle_card_bg",
+    )
+  val animatedBorderColor by
+    animateColorAsState(
+      targetValue = targetPalette.borderColor,
+      animationSpec = tween(durationMillis = 240),
+      label = "idle_card_border",
+    )
+
   val haptics = LocalHapticFeedback.current
 
   Card(
     shape = MaterialTheme.shapes.large,
-    colors = CardDefaults.cardColors(containerColor = neutralSurface),
+    colors = CardDefaults.cardColors(containerColor = animatedBgColor),
     elevation =
       CardDefaults.cardElevation(
         defaultElevation = 6.dp,
         pressedElevation = 8.dp,
       ),
-    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.24f)),
+    border = BorderStroke(1.dp, animatedBorderColor),
     modifier =
       modifier
         .fillMaxWidth()
@@ -68,24 +112,7 @@ fun IdleTeamCard(
       contentAlignment = Alignment.Center,
       modifier =
         Modifier.fillMaxSize()
-          .background(neutralSurface)
-          .drawBehind {
-            val radius = (maxOf(size.width, size.height) * 0.68f).coerceAtLeast(1f)
-            drawRect(
-              brush =
-                Brush.radialGradient(
-                  colorStops =
-                    arrayOf(
-                      0.0f to accentColor.copy(alpha = 0.46f),
-                      0.48f to accentColor.copy(alpha = 0.24f),
-                      0.82f to accentColor.copy(alpha = 0.06f),
-                      1.0f to neutralSurface,
-                    ),
-                  center = Offset(size.width / 2f, size.height / 2f),
-                  radius = radius,
-                )
-            )
-          }
+          .background(animatedBgColor)
           .combinedClickable(
             onClick = {},
             onLongClick = {
@@ -100,6 +127,11 @@ fun IdleTeamCard(
         teamName = team.name,
         accentColor = accentColor,
         size = 104.dp,
+        onProfileResolved = { resolved ->
+          if (resolved != null && resolved != logoProfile) {
+            logoProfile = resolved
+          }
+        },
       )
     }
   }

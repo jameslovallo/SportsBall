@@ -1,21 +1,45 @@
 package com.example.ui.components
 
+import android.graphics.drawable.BitmapDrawable
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
 import coil.compose.SubcomposeAsyncImage
+import coil.request.ImageRequest
 import com.example.R
+import com.example.ui.theme.LogoContrastAnalyzer
+import com.example.ui.theme.LogoVisualProfile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun TeamLogoBadge(
@@ -24,18 +48,104 @@ fun TeamLogoBadge(
   accentColor: Color,
   size: Dp,
   modifier: Modifier = Modifier,
+  primaryHex: String? = null,
+  alternateHex: String? = null,
+  parentSurfaceColor: Color = Color.Unspecified,
+  onProfileResolved: ((LogoVisualProfile?) -> Unit)? = null,
 ) {
+  val context = LocalContext.current
+  val coroutineScope = rememberCoroutineScope()
+  val isDarkTheme = isSystemInDarkTheme()
+
+  var profile by remember(logoUrl) { mutableStateOf(LogoContrastAnalyzer.getCachedProfile(logoUrl)) }
+
+  LaunchedEffect(logoUrl, profile) {
+    onProfileResolved?.invoke(profile)
+  }
+
+  val autoBackdropColor =
+    remember(profile, parentSurfaceColor, primaryHex, alternateHex, isDarkTheme) {
+      if (parentSurfaceColor == Color.Unspecified) {
+        null
+      } else {
+        LogoContrastAnalyzer.resolveBackdropIfLowContrast(
+          profile = profile,
+          parentSurface = parentSurfaceColor,
+          primaryHex = primaryHex,
+          alternateHex = alternateHex,
+          isDarkTheme = isDarkTheme,
+        )
+      }
+    }
+
+  val targetBackdrop = autoBackdropColor ?: Color.Transparent
+  val animatedBackdrop by
+    animateColorAsState(
+      targetValue = targetBackdrop,
+      animationSpec = tween(durationMillis = 200),
+      label = "logo_contrast_backdrop",
+    )
+
+  val hasContrastBackdrop = autoBackdropColor != null
+  val innerPadding = if (hasContrastBackdrop) size * 0.14f else 0.dp
+  val backdropModifier =
+    if (hasContrastBackdrop) {
+      Modifier.clip(CircleShape)
+        .background(animatedBackdrop)
+        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f), CircleShape)
+    } else {
+      Modifier
+    }
+
   Box(
     contentAlignment = Alignment.Center,
-    modifier = modifier.size(size),
+    modifier = modifier.size(size).then(backdropModifier).padding(innerPadding),
   ) {
     if (!logoUrl.isNullOrBlank()) {
+      val request =
+        remember(logoUrl, context) {
+          ImageRequest.Builder(context)
+            .data(logoUrl)
+            .allowHardware(false)
+            .crossfade(true)
+            .build()
+        }
+
       SubcomposeAsyncImage(
-        model = logoUrl,
+        model = request,
         contentDescription = stringResource(R.string.cd_team_logo, teamName),
         contentScale = ContentScale.Fit,
-        error = { FallbackShield(accentColor = accentColor, teamName = teamName, size = size * 0.72f) },
-        loading = { FallbackShield(accentColor = accentColor.copy(alpha = 0.35f), teamName = teamName, size = size * 0.72f) },
+        onSuccess = { success ->
+          val cached = LogoContrastAnalyzer.getCachedProfile(logoUrl)
+          if (cached != null) {
+            profile = cached
+          } else {
+            val drawable = success.result.drawable
+            coroutineScope.launch {
+              val analyzed =
+                withContext(Dispatchers.Default) {
+                  val bmp =
+                    (drawable as? BitmapDrawable)?.bitmap
+                      ?: runCatching { drawable.toBitmap() }.getOrNull()
+                  bmp?.let { LogoContrastAnalyzer.analyzeBitmap(it) }
+                }
+              if (analyzed != null) {
+                LogoContrastAnalyzer.cacheProfile(logoUrl, analyzed)
+                profile = analyzed
+              }
+            }
+          }
+        },
+        error = {
+          FallbackShield(accentColor = accentColor, teamName = teamName, size = size * 0.72f)
+        },
+        loading = {
+          FallbackShield(
+            accentColor = accentColor.copy(alpha = 0.35f),
+            teamName = teamName,
+            size = size * 0.72f,
+          )
+        },
         modifier = Modifier.fillMaxSize(),
       )
     } else {

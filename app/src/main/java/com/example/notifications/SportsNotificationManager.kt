@@ -307,11 +307,23 @@ class SportsNotificationManager(
     val secondaryText = ContextCompat.getColor(appContext, R.color.notification_text_secondary)
 
     val awayBitmap =
-      bitmapLoader.loadTeamLogo(game.awayTeam.logoUrl, maxSizePx = 128)
-        ?: LiveCardBitmapRenderer.renderFallbackBadgeBitmap(112, awayColor, game.awayTeam.abbreviation)
+      bitmapLoader.loadTeamLogo(game.awayTeam.logoUrl, maxSizePx = 128)?.let {
+        LiveCardBitmapRenderer.ensureLogoContrastBitmap(
+          logoBitmap = it,
+          parentSurfaceColor = baseSurface,
+          primaryHex = game.awayTeam.primaryColorHex,
+          isDarkTheme = isNight,
+        )
+      } ?: LiveCardBitmapRenderer.renderFallbackBadgeBitmap(112, awayColor, game.awayTeam.abbreviation)
     val homeBitmap =
-      bitmapLoader.loadTeamLogo(game.homeTeam.logoUrl, maxSizePx = 128)
-        ?: LiveCardBitmapRenderer.renderFallbackBadgeBitmap(112, homeColor, game.homeTeam.abbreviation)
+      bitmapLoader.loadTeamLogo(game.homeTeam.logoUrl, maxSizePx = 128)?.let {
+        LiveCardBitmapRenderer.ensureLogoContrastBitmap(
+          logoBitmap = it,
+          parentSurfaceColor = baseSurface,
+          primaryHex = game.homeTeam.primaryColorHex,
+          isDarkTheme = isNight,
+        )
+      } ?: LiveCardBitmapRenderer.renderFallbackBadgeBitmap(112, homeColor, game.homeTeam.abbreviation)
 
     val expandedBg =
       LiveCardBitmapRenderer.renderCardBackgroundBitmap(

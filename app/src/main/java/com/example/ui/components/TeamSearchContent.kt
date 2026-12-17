@@ -186,6 +186,9 @@ private fun SearchTeamRow(
       teamName = team.name,
       accentColor = accent,
       size = 38.dp,
+      primaryHex = team.primaryColorHex,
+      alternateHex = team.alternateColorHex,
+      parentSurfaceColor = MaterialTheme.colorScheme.surfaceContainerLow,
     )
     Spacer(modifier = Modifier.width(14.dp))
     Column(modifier = Modifier.weight(1f)) {

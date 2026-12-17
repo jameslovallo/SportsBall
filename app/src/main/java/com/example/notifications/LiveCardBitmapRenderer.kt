@@ -5,12 +5,13 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RadialGradient
+import android.graphics.Rect
 import android.graphics.RectF
-import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.annotation.ColorInt
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.ColorUtils
+import com.example.ui.theme.LogoContrastAnalyzer
 
 object LiveCardBitmapRenderer {
 
@@ -26,44 +27,57 @@ object LiveCardBitmapRenderer {
     val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     canvas.drawColor(baseColor)
-
-    val radius = maxOf(w * 0.62f, h * 0.88f).coerceAtLeast(1f)
-    val leftPaint =
-      Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader =
-          RadialGradient(
-            w * 0.22f,
-            h * 0.44f,
-            radius,
-            intArrayOf(
-              ColorUtils.setAlphaComponent(awayColor, 78),
-              ColorUtils.setAlphaComponent(awayColor, 32),
-              Color.TRANSPARENT,
-            ),
-            floatArrayOf(0f, 0.55f, 1f),
-            Shader.TileMode.CLAMP,
-          )
-      }
-    canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), leftPaint)
-
-    val rightPaint =
-      Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader =
-          RadialGradient(
-            w * 0.78f,
-            h * 0.44f,
-            radius,
-            intArrayOf(
-              ColorUtils.setAlphaComponent(homeColor, 78),
-              ColorUtils.setAlphaComponent(homeColor, 32),
-              Color.TRANSPARENT,
-            ),
-            floatArrayOf(0f, 0.55f, 1f),
-            Shader.TileMode.CLAMP,
-          )
-      }
-    canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), rightPaint)
     return bitmap
+  }
+
+  fun ensureLogoContrastBitmap(
+    logoBitmap: Bitmap,
+    @ColorInt parentSurfaceColor: Int,
+    primaryHex: String?,
+    isDarkTheme: Boolean,
+  ): Bitmap {
+    val profile = LogoContrastAnalyzer.analyzeBitmap(logoBitmap) ?: return logoBitmap
+    val backdrop =
+      LogoContrastAnalyzer.resolveBackdropIfLowContrast(
+        profile = profile,
+        parentSurface = androidx.compose.ui.graphics.Color(parentSurfaceColor),
+        primaryHex = primaryHex,
+        alternateHex = null,
+        isDarkTheme = isDarkTheme,
+      ) ?: return logoBitmap
+
+    val size = maxOf(logoBitmap.width, logoBitmap.height, 96)
+    val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(output)
+    val radius = size * 0.48f
+    val bgPaint =
+      Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = backdrop.toArgb()
+        style = Paint.Style.FILL
+      }
+    canvas.drawCircle(size / 2f, size / 2f, radius, bgPaint)
+
+    val inset = (size * 0.16f).toInt()
+    val dstSize = (size - inset * 2).coerceAtLeast(1)
+    val aspect = logoBitmap.width.toFloat() / logoBitmap.height.coerceAtLeast(1).toFloat()
+    val drawW: Int
+    val drawH: Int
+    if (aspect >= 1f) {
+      drawW = dstSize
+      drawH = (dstSize / aspect).toInt().coerceAtLeast(1)
+    } else {
+      drawH = dstSize
+      drawW = (dstSize * aspect).toInt().coerceAtLeast(1)
+    }
+    val left = (size - drawW) / 2
+    val top = (size - drawH) / 2
+    canvas.drawBitmap(
+      logoBitmap,
+      null,
+      Rect(left, top, left + drawW, top + drawH),
+      Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG),
+    )
+    return output
   }
 
   fun renderDiagonalDividerBitmap(
