@@ -1,0 +1,303 @@
+package com.example.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.example.data.repository.SportsRepository
+import com.example.domain.model.FollowedTeam
+import com.example.domain.model.SearchCategoryGroup
+import com.example.domain.model.TeamDashboardItem
+import com.example.domain.model.TeamSearchResult
+import com.example.notifications.LiveActivityActionBus
+import com.example.notifications.LiveActivityStyle
+import com.example.notifications.NoOpNotificationCoordinator
+import com.example.notifications.NotificationCoordinator
+import com.example.notifications.NotificationSettingsState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+data class SportsBallUiState(
+  val isSearchActive: Boolean = false,
+  val searchQuery: String = "",
+  val isSearching: Boolean = false,
+  val searchResults: List<SearchCategoryGroup> = emptyList(),
+  val followedTeams: List<FollowedTeam> = emptyList(),
+  val dashboardItems: List<TeamDashboardItem> = emptyList(),
+  val isLoadingDashboard: Boolean = false,
+  val teamPendingRemoval: FollowedTeam? = null,
+  val collapsedEventIds: Set<String> = emptySet(),
+  val notificationSettings: NotificationSettingsState = NotificationSettingsState(),
+  val showNotificationSheet: Boolean = false,
+)
+
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+class SportsBallViewModel(
+  private val repository: SportsRepository,
+  private val notificationCoordinator: NotificationCoordinator = NoOpNotificationCoordinator(),
+  private val autoRefreshIntervalMs: Long = 30_000L,
+  private val enableAutoRefresh: Boolean = true,
+) : ViewModel() {
+
+  private val _uiState =
+    MutableStateFlow(
+      SportsBallUiState(
+        notificationSettings = notificationCoordinator.currentSettings(),
+      )
+    )
+  val uiState: StateFlow<SportsBallUiState> = _uiState.asStateFlow()
+
+  private val searchQueryFlow = MutableStateFlow("")
+  private val followedIdsFlow = MutableStateFlow<Set<String>>(emptySet())
+
+  init {
+    observeFollowedTeams()
+    observeSearch()
+    observeExternalLiveActivityUnpins()
+    if (enableAutoRefresh) {
+      startPeriodicRefresh()
+    }
+  }
+
+  private fun observeExternalLiveActivityUnpins() {
+    viewModelScope.launch {
+      LiveActivityActionBus.unpinnedEvents.collect {
+        _uiState.update { it.copy(notificationSettings = notificationCoordinator.currentSettings()) }
+      }
+    }
+  }
+
+  private fun observeFollowedTeams() {
+    viewModelScope.launch {
+      repository.followedTeams.collect { teams ->
+        followedIdsFlow.value = teams.map { it.id }.toSet()
+        _uiState.update { state ->
+          val existingByTeamId = state.dashboardItems.associateBy { it.team.id }
+          val immediateItems =
+            teams.map { team ->
+              existingByTeamId[team.id]?.copy(team = team) ?: TeamDashboardItem(team = team)
+            }
+          state.copy(
+            followedTeams = teams,
+            dashboardItems = sortDashboardItems(immediateItems),
+          )
+        }
+        refreshDashboard(teams)
+      }
+    }
+  }
+
+  private fun observeSearch() {
+    viewModelScope.launch {
+      combine(
+          searchQueryFlow.debounce(250L).distinctUntilChanged(),
+          followedIdsFlow,
+        ) { query, followedIds ->
+          query to followedIds
+        }
+        .flatMapLatest { (query, followedIds) ->
+          val trimmed = query.trim()
+          if (trimmed.length < 2) {
+            _uiState.update { it.copy(isSearching = false, searchResults = emptyList()) }
+            flowOf(emptyList())
+          } else {
+            _uiState.update { it.copy(isSearching = true) }
+            repository.searchTeams(trimmed, followedIds)
+          }
+        }
+        .collect { results ->
+          _uiState.update { it.copy(isSearching = false, searchResults = results) }
+        }
+    }
+  }
+
+  private fun startPeriodicRefresh() {
+    viewModelScope.launch {
+      while (isActive) {
+        delay(autoRefreshIntervalMs)
+        val teams = _uiState.value.followedTeams
+        if (teams.isNotEmpty() && !_uiState.value.isSearchActive) {
+          refreshDashboard(teams)
+        }
+      }
+    }
+  }
+
+  fun openSearch() {
+    _uiState.update { it.copy(isSearchActive = true) }
+  }
+
+  fun closeSearch() {
+    searchQueryFlow.value = ""
+    _uiState.update {
+      it.copy(
+        isSearchActive = false,
+        searchQuery = "",
+        isSearching = false,
+        searchResults = emptyList(),
+      )
+    }
+  }
+
+  fun onSearchQueryChanged(query: String) {
+    searchQueryFlow.value = query
+    _uiState.update {
+      it.copy(
+        searchQuery = query,
+        isSearching = query.trim().length >= 2,
+        searchResults = if (query.trim().length < 2) emptyList() else it.searchResults,
+      )
+    }
+  }
+
+  fun onToggleTeamFollow(team: TeamSearchResult) {
+    viewModelScope.launch {
+      if (team.isFollowed) {
+        repository.unfollowTeam(team.id)
+      } else {
+        repository.followTeam(team)
+      }
+    }
+  }
+
+  fun requestRemoveTeam(team: FollowedTeam) {
+    _uiState.update { it.copy(teamPendingRemoval = team) }
+  }
+
+  fun dismissRemoveTeamDialog() {
+    _uiState.update { it.copy(teamPendingRemoval = null) }
+  }
+
+  fun confirmRemoveTeam() {
+    val team = _uiState.value.teamPendingRemoval ?: return
+    _uiState.update { it.copy(teamPendingRemoval = null) }
+    viewModelScope.launch { repository.unfollowTeam(team.id) }
+  }
+
+  fun toggleLiveGameExpanded(eventId: String) {
+    _uiState.update { state ->
+      val updated =
+        if (eventId in state.collapsedEventIds) {
+          state.collapsedEventIds - eventId
+        } else {
+          state.collapsedEventIds + eventId
+        }
+      state.copy(collapsedEventIds = updated)
+    }
+  }
+
+  fun openNotificationSheet() {
+    _uiState.update {
+      it.copy(
+        showNotificationSheet = true,
+        notificationSettings = notificationCoordinator.currentSettings(),
+      )
+    }
+  }
+
+  fun dismissNotificationSheet() {
+    _uiState.update { it.copy(showNotificationSheet = false) }
+  }
+
+  fun setScoreAlertsEnabled(enabled: Boolean) {
+    notificationCoordinator.setScoreAlertsEnabled(enabled)
+    _uiState.update { it.copy(notificationSettings = notificationCoordinator.currentSettings()) }
+  }
+
+  fun setLiveActivityEnabled(enabled: Boolean) {
+    notificationCoordinator.setLiveActivityEnabled(enabled)
+    _uiState.update { it.copy(notificationSettings = notificationCoordinator.currentSettings()) }
+    syncNotificationsNow()
+  }
+
+  fun setLiveActivityStyle(style: LiveActivityStyle) {
+    notificationCoordinator.setLiveActivityStyle(style)
+    _uiState.update { it.copy(notificationSettings = notificationCoordinator.currentSettings()) }
+    syncNotificationsNow()
+  }
+
+  fun toggleLiveGamePinned(eventId: String) {
+    val settings = notificationCoordinator.currentSettings()
+    val liveGames = _uiState.value.dashboardItems.mapNotNull { it.liveGame }
+    val targetGame = liveGames.firstOrNull { it.eventId == eventId }
+    val isCurrentlyActive =
+      (eventId in settings.pinnedEventIds) ||
+        (settings.liveActivityEnabled && eventId !in settings.dismissedEventIds)
+
+    if (isCurrentlyActive) {
+      notificationCoordinator.unpinLiveGame(eventId)
+    } else {
+      notificationCoordinator.pinLiveGame(eventId, targetGame)
+    }
+    _uiState.update { it.copy(notificationSettings = notificationCoordinator.currentSettings()) }
+    syncNotificationsNow()
+  }
+
+  fun onNotificationPermissionGranted() {
+    syncNotificationsNow()
+  }
+
+  fun refreshDashboard() {
+    viewModelScope.launch { refreshDashboard(_uiState.value.followedTeams) }
+  }
+
+  private fun syncNotificationsNow() {
+    viewModelScope.launch {
+      val liveGames = _uiState.value.dashboardItems.mapNotNull { it.liveGame }
+      notificationCoordinator.onDashboardUpdated(liveGames)
+      _uiState.update { it.copy(notificationSettings = notificationCoordinator.currentSettings()) }
+    }
+  }
+
+  private suspend fun refreshDashboard(teams: List<FollowedTeam>) {
+    if (teams.isEmpty()) {
+      _uiState.update { it.copy(isLoadingDashboard = false, dashboardItems = emptyList()) }
+      notificationCoordinator.onDashboardUpdated(emptyList())
+      return
+    }
+    _uiState.update { it.copy(isLoadingDashboard = true) }
+    val refreshed =
+      try {
+        repository.fetchDashboard(teams)
+      } catch (_: Exception) {
+        teams.map { TeamDashboardItem(team = it, liveGame = null) }
+      }
+    val sorted = sortDashboardItems(refreshed)
+    val liveGames = sorted.mapNotNull { it.liveGame }
+    notificationCoordinator.onDashboardUpdated(liveGames)
+    _uiState.update {
+      it.copy(
+        isLoadingDashboard = false,
+        dashboardItems = sorted,
+        notificationSettings = notificationCoordinator.currentSettings(),
+      )
+    }
+  }
+
+  private fun sortDashboardItems(items: List<TeamDashboardItem>): List<TeamDashboardItem> =
+    items.sortedWith(compareByDescending<TeamDashboardItem> { it.isLive }.thenBy { it.team.addedAtMillis })
+
+  class Factory(
+    private val repository: SportsRepository,
+    private val notificationCoordinator: NotificationCoordinator = NoOpNotificationCoordinator(),
+  ) : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+      return SportsBallViewModel(
+        repository = repository,
+        notificationCoordinator = notificationCoordinator,
+      ) as T
+    }
+  }
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="notification_card_surface">#FF303633</color>
+    <color name="notification_text_primary">#FFDFE4DF</color>
+    <color name="notification_text_secondary">#FFB9C1BC</color>
+</resources>

@@ -1,0 +1,243 @@
+package com.example.data.remote
+
+import com.example.domain.model.DataSource
+import com.example.domain.model.LeagueDefinition
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class EspnResponseMapperTest {
+
+  private val moshi = NetworkModule.createMoshi()
+
+  @Test
+  fun `mapTeamsResponse parses NFL and NCAA D1 teams accurately`() {
+    val json =
+      """
+      {
+        "sports": [{
+          "id": "20",
+          "name": "Football",
+          "leagues": [{
+            "id": "28",
+            "name": "National Football League",
+            "abbreviation": "NFL",
+            "teams": [{
+              "team": {
+                "id": "8",
+                "displayName": "Detroit Lions",
+                "shortDisplayName": "Lions",
+                "abbreviation": "DET",
+                "color": "0076b6",
+                "alternateColor": "b0b7bc",
+                "logos": [{ "href": "https://a.espncdn.com/i/teamlogos/nfl/500/det.png" }]
+              }
+            }]
+          }]
+        }]
+      }
+      """
+        .trimIndent()
+
+    val response = moshi.adapter(EspnTeamsResponse::class.java).fromJson(json)!!
+    val league = LeagueDefinition("American Football", "NFL", "football", "nfl", 1)
+    val teams =
+      EspnResponseMapper.mapTeamsResponse(
+        response = response,
+        league = league,
+        followedTeamIds = setOf("espn:football:nfl:8"),
+      )
+
+    assertEquals(1, teams.size)
+    val lions = teams.first()
+    assertEquals("espn:football:nfl:8", lions.id)
+    assertEquals(DataSource.ESPN, lions.source)
+    assertEquals("American Football", lions.sportDisplayName)
+    assertEquals("NFL", lions.leagueDisplayName)
+    assertEquals("Detroit Lions", lions.name)
+    assertEquals("DET", lions.abbreviation)
+    assertEquals("#0076B6", lions.primaryColorHex)
+    assertEquals("#B0B7BC", lions.alternateColorHex)
+    assertTrue(lions.isFollowed)
+  }
+
+  @Test
+  fun `isLiveEvent identifies in-progress games only`() {
+    val live =
+      EspnEventDto(
+        id = "1",
+        competitions = listOf(EspnCompetitionDto(status = EspnStatusDto(type = EspnStatusTypeDto(state = "in")))),
+      )
+    val pre =
+      EspnEventDto(
+        id = "2",
+        competitions = listOf(EspnCompetitionDto(status = EspnStatusDto(type = EspnStatusTypeDto(state = "pre")))),
+      )
+    val post =
+      EspnEventDto(
+        id = "3",
+        competitions = listOf(EspnCompetitionDto(status = EspnStatusDto(type = EspnStatusTypeDto(state = "post")))),
+      )
+
+    assertTrue(EspnResponseMapper.isLiveEvent(live))
+    assertFalse(EspnResponseMapper.isLiveEvent(pre))
+    assertFalse(EspnResponseMapper.isLiveEvent(post))
+  }
+
+  @Test
+  fun `mapLiveGame maps scores, leading team, broadcasts, win probability, and football drive plays`() {
+    val scoreboardJson =
+      """
+      {
+        "events": [{
+          "id": "401671789",
+          "name": "Detroit Lions at Chicago Bears",
+          "links": [{ "rel": ["summary"], "href": "https://www.espn.com/nfl/game/_/gameId/401671789" }],
+          "competitions": [{
+            "id": "401671789",
+            "competitors": [
+              {
+                "id": "8",
+                "homeAway": "away",
+                "score": "24",
+                "team": { "id": "8", "displayName": "Detroit Lions", "shortDisplayName": "Lions", "abbreviation": "DET", "color": "0076b6" }
+              },
+              {
+                "id": "3",
+                "homeAway": "home",
+                "score": "17",
+                "team": { "id": "3", "displayName": "Chicago Bears", "shortDisplayName": "Bears", "abbreviation": "CHI", "color": "0b162a" }
+              }
+            ],
+            "status": {
+              "displayClock": "8:42",
+              "period": 3,
+              "type": { "state": "in", "shortDetail": "8:42 - 3rd" }
+            },
+            "broadcasts": [{ "market": "national", "names": ["CBS", "Paramount+"] }]
+          }]
+        }]
+      }
+      """
+        .trimIndent()
+
+    val summaryJson =
+      """
+      {
+        "winprobability": [
+          { "homeWinPercentage": 0.45, "tiePercentage": 0.0 },
+          { "homeWinPercentage": 0.28, "tiePercentage": 0.0 }
+        ],
+        "drives": {
+          "previous": [{
+            "plays": [{
+              "id": "p1",
+              "text": "J. Goff pass complete for 16 yds.",
+              "scoringPlay": false,
+              "clock": { "displayValue": "10:14" },
+              "period": { "number": 3, "displayValue": "3rd" },
+              "team": { "id": "8" }
+            }]
+          }],
+          "current": {
+            "plays": [{
+              "id": "p2",
+              "text": "J. Gibbs 28 yd rush TOUCHDOWN.",
+              "scoringPlay": true,
+              "awayScore": 24,
+              "homeScore": 17,
+              "clock": { "displayValue": "8:55" },
+              "period": { "number": 3, "displayValue": "3rd" },
+              "team": { "id": "8" }
+            }]
+          }
+        }
+      }
+      """
+        .trimIndent()
+
+    val scoreboard = moshi.adapter(EspnScoreboardResponse::class.java).fromJson(scoreboardJson)!!
+    val summary = moshi.adapter(EspnGameSummaryResponse::class.java).fromJson(summaryJson)!!
+    val liveGame = EspnResponseMapper.mapLiveGame(scoreboard.events!!.first(), "football", "nfl", summary)
+
+    assertNotNull(liveGame)
+    liveGame!!
+    assertEquals("401671789", liveGame.eventId)
+    assertTrue(liveGame.awayTeam.isLeading)
+    assertFalse(liveGame.homeTeam.isLeading)
+    assertEquals(24, liveGame.awayTeam.score)
+    assertEquals(17, liveGame.homeTeam.score)
+    assertEquals("8:42 - 3rd", liveGame.clockDisplay)
+    assertEquals(0.72f, liveGame.awayWinProbability, 0.01f)
+    assertEquals(0.28f, liveGame.homeWinProbability, 0.01f)
+    assertEquals(listOf("CBS", "Paramount+"), liveGame.broadcasts.map { it.name })
+    assertEquals("https://www.espn.com/nfl/game/_/gameId/401671789", liveGame.gameUrl)
+    // Reversed so latest scoring play is first
+    assertEquals(2, liveGame.keyPlays.size)
+    assertTrue(liveGame.keyPlays.first().isScoringPlay)
+    assertEquals("24 - 17", liveGame.keyPlays.first().scoreSummary)
+    assertEquals("#0076B6", liveGame.keyPlays.first().teamColorHex)
+  }
+
+  @Test
+  fun `mapLiveGame handles soccer keyEvents and score-based win probability fallback`() {
+    val event =
+      EspnEventDto(
+        id = "999",
+        competitions =
+          listOf(
+            EspnCompetitionDto(
+              competitors =
+                listOf(
+                  EspnCompetitorDto(
+                    id = "359",
+                    homeAway = "away",
+                    score = "2",
+                    team = EspnTeamDto(id = "359", displayName = "Arsenal", abbreviation = "ARS", color = "EF0107"),
+                  ),
+                  EspnCompetitorDto(
+                    id = "363",
+                    homeAway = "home",
+                    score = "1",
+                    team = EspnTeamDto(id = "363", displayName = "Chelsea", abbreviation = "CHE", color = "034694"),
+                  ),
+                ),
+              status = EspnStatusDto(displayClock = "67'", type = EspnStatusTypeDto(state = "in", shortDetail = "67'")),
+              geoBroadcasts = listOf(EspnGeoBroadcastDto(media = EspnBroadcastMediaDto("Peacock"))),
+            )
+          ),
+      )
+
+    val summary =
+      EspnGameSummaryResponse(
+        keyEvents =
+          listOf(
+            EspnSoccerKeyEventDto(
+              id = "s1",
+              text = "Goal! Bukayo Saka scores!",
+              scoringPlay = true,
+              clock = EspnClockDto("64'"),
+              team = EspnPlayTeamRefDto("359"),
+            )
+          )
+      )
+
+    val game = EspnResponseMapper.mapLiveGame(event, "soccer", "eng.1", summary)!!
+    assertTrue(game.awayTeam.isLeading)
+    assertTrue(game.awayWinProbability > game.homeWinProbability)
+    assertEquals(listOf("Peacock"), game.broadcasts.map { it.name })
+    assertEquals(1, game.keyPlays.size)
+    assertTrue(game.keyPlays.first().isScoringPlay)
+  }
+
+  @Test
+  fun `normalizeHex rejects invalid strings and formats valid hex`() {
+    assertEquals("#18453B", EspnResponseMapper.normalizeHex("18453b"))
+    assertEquals("#0076B6", EspnResponseMapper.normalizeHex("#0076b6"))
+    assertNull(EspnResponseMapper.normalizeHex("not-hex"))
+    assertNull(EspnResponseMapper.normalizeHex("123"))
+  }
+}

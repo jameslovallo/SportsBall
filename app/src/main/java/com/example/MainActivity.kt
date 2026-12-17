@@ -1,0 +1,59 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.local.SportsBallDatabase
+import com.example.data.remote.NetworkModule
+import com.example.data.remote.PlayStoreLogoResolver
+import com.example.data.repository.SportsRepositoryImpl
+import com.example.notifications.NotificationBitmapLoader
+import com.example.notifications.ScoreChangeDetector
+import com.example.notifications.SharedPreferencesNotificationStore
+import com.example.notifications.SharedPreferencesScoreSnapshotStore
+import com.example.notifications.SportsNotificationManager
+import com.example.ui.SportsBallRoute
+import com.example.ui.SportsBallViewModel
+import com.example.ui.theme.SportsBallTheme
+
+class MainActivity : ComponentActivity() {
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    enableEdgeToEdge()
+
+    val database = SportsBallDatabase.getInstance(applicationContext)
+    val okHttpClient = NetworkModule.createOkHttpClient()
+    val moshi = NetworkModule.createMoshi()
+    val repository =
+      SportsRepositoryImpl(
+        followedTeamDao = database.followedTeamDao(),
+        espnApi = NetworkModule.createEspnApiService(okHttpClient, moshi),
+        theSportsDbApi = NetworkModule.createTheSportsDbApiService(okHttpClient, moshi),
+        networkLogoResolver = PlayStoreLogoResolver(okHttpClient),
+      )
+    val notificationManager =
+      SportsNotificationManager(
+        context = applicationContext,
+        preferencesStore = SharedPreferencesNotificationStore(applicationContext),
+        scoreChangeDetector =
+          ScoreChangeDetector(SharedPreferencesScoreSnapshotStore(applicationContext)),
+        bitmapLoader = NotificationBitmapLoader(okHttpClient),
+      )
+
+    setContent {
+      SportsBallTheme {
+        val viewModel: SportsBallViewModel =
+          viewModel(
+            factory =
+              SportsBallViewModel.Factory(
+                repository = repository,
+                notificationCoordinator = notificationManager,
+              )
+          )
+        SportsBallRoute(viewModel = viewModel)
+      }
+    }
+  }
+}

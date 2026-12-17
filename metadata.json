@@ -1,0 +1,6 @@
+{
+  "name": "SportsBall",
+  "description": "Live scores, broadcast networks, win probabilities, and key plays for your favorite sports teams worldwide.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

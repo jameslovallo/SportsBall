@@ -1,0 +1,102 @@
+package com.example.domain.model
+
+data class FollowedTeam(
+  val id: String,
+  val source: DataSource,
+  val externalTeamId: String,
+  val sportSlug: String,
+  val leagueSlug: String,
+  val sportDisplayName: String,
+  val leagueDisplayName: String,
+  val name: String,
+  val shortName: String,
+  val abbreviation: String,
+  val primaryColorHex: String?,
+  val alternateColorHex: String?,
+  val logoUrl: String?,
+  val addedAtMillis: Long = 0L,
+)
+
+data class TeamSearchResult(
+  val id: String,
+  val source: DataSource,
+  val externalTeamId: String,
+  val sportSlug: String,
+  val leagueSlug: String,
+  val sportDisplayName: String,
+  val leagueDisplayName: String,
+  val name: String,
+  val shortName: String,
+  val abbreviation: String,
+  val primaryColorHex: String?,
+  val alternateColorHex: String?,
+  val logoUrl: String?,
+  val isFollowed: Boolean = false,
+)
+
+data class SearchLeagueGroup(
+  val leagueName: String,
+  val leagueSlug: String,
+  val teams: List<TeamSearchResult>,
+)
+
+data class SearchCategoryGroup(
+  val sportName: String,
+  val leagues: List<SearchLeagueGroup>,
+)
+
+data class GameTeam(
+  val id: String,
+  val name: String,
+  val shortName: String,
+  val abbreviation: String,
+  val logoUrl: String?,
+  val primaryColorHex: String?,
+  val score: Int,
+  val scoreDisplay: String,
+  val isHome: Boolean,
+  val isLeading: Boolean,
+)
+
+data class BroadcastNetwork(
+  val name: String,
+  val market: String? = null,
+  val logoUrl: String? = null,
+  val playStorePackageId: String? = null,
+  val serviceUrl: String? = null,
+)
+
+data class KeyPlay(
+  val id: String,
+  val clockDisplay: String,
+  val periodDisplay: String,
+  val text: String,
+  val isScoringPlay: Boolean,
+  val teamId: String? = null,
+  val teamColorHex: String? = null,
+  val scoreSummary: String? = null,
+)
+
+data class LiveGame(
+  val eventId: String,
+  val sportSlug: String,
+  val leagueSlug: String,
+  val awayTeam: GameTeam,
+  val homeTeam: GameTeam,
+  val statusDetail: String,
+  val clockDisplay: String,
+  val periodDisplay: String,
+  val awayWinProbability: Float,
+  val homeWinProbability: Float,
+  val broadcasts: List<BroadcastNetwork>,
+  val gameUrl: String?,
+  val keyPlays: List<KeyPlay>,
+)
+
+data class TeamDashboardItem(
+  val team: FollowedTeam,
+  val liveGame: LiveGame? = null,
+) {
+  val isLive: Boolean
+    get() = liveGame != null
+}
