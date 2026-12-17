@@ -13,6 +13,7 @@ import com.example.domain.model.DataSource
 import com.example.domain.model.FollowedTeam
 import com.example.domain.model.LeagueDefinition
 import com.example.domain.model.LiveGame
+import com.example.domain.model.NextGameInfo
 import com.example.domain.model.SearchCategoryGroup
 import com.example.domain.model.SearchLeagueGroup
 import com.example.domain.model.SupportedLeagues
@@ -229,6 +230,83 @@ class SportsRepositoryImpl(
           .filterNotNull()
           .toMap()
 
+      val idleTeams =
+        teams.filter { team ->
+          val eventId = teamToLiveEvent[team.id]?.second?.id
+          eventId == null || liveGamesByEventId[eventId] == null
+        }
+
+      val idleSemaphore = Semaphore(6)
+      val idleInfoByTeamId: Map<String, Pair<String?, NextGameInfo?>> =
+        idleTeams
+          .map { team ->
+            async(ioDispatcher) {
+              idleSemaphore.withPermit {
+                when (team.source) {
+                  DataSource.ESPN -> {
+                    val scoreboardEvents = scoreboards[team.sportSlug to team.leagueSlug].orEmpty()
+                    val teamScoreboardEvents =
+                      scoreboardEvents.filter { event ->
+                        event.competitions?.firstOrNull()?.competitors.orEmpty().any { comp ->
+                          comp.id == team.externalTeamId || comp.team?.id == team.externalTeamId
+                        }
+                      }
+                    val detail =
+                      try {
+                        espnApi.getTeamDetail(team.sportSlug, team.leagueSlug, team.externalTeamId).team
+                      } catch (ce: CancellationException) {
+                        throw ce
+                      } catch (_: Exception) {
+                        null
+                      }
+                    val scoreboardRecord =
+                      EspnResponseMapper.extractScoreboardRecord(
+                        teamExternalId = team.externalTeamId,
+                        events = teamScoreboardEvents,
+                      )
+                    val standing =
+                      EspnResponseMapper.mapTeamStanding(
+                        detail = detail,
+                        scoreboardRecord = scoreboardRecord,
+                      )
+                    val now = clockMillis()
+                    val nextGame =
+                      EspnResponseMapper.mapNextGame(
+                        teamExternalId = team.externalTeamId,
+                        events = detail?.nextEvent.orEmpty(),
+                        nowMillis = now,
+                      )
+                        ?: EspnResponseMapper.mapNextGame(
+                          teamExternalId = team.externalTeamId,
+                          events = teamScoreboardEvents,
+                          nowMillis = now,
+                        )
+                    team.id to (standing to nextGame)
+                  }
+                  DataSource.THESPORTSDB -> {
+                    val nextEvents =
+                      try {
+                        theSportsDbApi.getNextEvents(team.externalTeamId).events.orEmpty()
+                      } catch (ce: CancellationException) {
+                        throw ce
+                      } catch (_: Exception) {
+                        emptyList()
+                      }
+                    val nextGame =
+                      EspnResponseMapper.mapTheSportsDbNextGame(
+                        teamName = team.name,
+                        events = nextEvents,
+                        nowMillis = clockMillis(),
+                      )
+                    team.id to (null to nextGame)
+                  }
+                }
+              }
+            }
+          }
+          .awaitAll()
+          .toMap()
+
       val liveItems = mutableListOf<TeamDashboardItem>()
       val idleItems = mutableListOf<TeamDashboardItem>()
       val seenEventIds = mutableSetOf<String>()
@@ -243,7 +321,15 @@ class SportsRepositoryImpl(
             liveItems.add(TeamDashboardItem(team = team, liveGame = liveGame))
           }
         } else {
-          idleItems.add(TeamDashboardItem(team = team, liveGame = null))
+          val (standingDisplay, nextGame) = idleInfoByTeamId[team.id] ?: (null to null)
+          idleItems.add(
+            TeamDashboardItem(
+              team = team,
+              liveGame = null,
+              standingDisplay = standingDisplay,
+              nextGame = nextGame,
+            )
+          )
         }
       }
 

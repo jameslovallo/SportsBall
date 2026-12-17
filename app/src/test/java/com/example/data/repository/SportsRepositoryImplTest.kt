@@ -14,9 +14,13 @@ import com.example.data.remote.EspnScoreboardResponse
 import com.example.data.remote.EspnSportDto
 import com.example.data.remote.EspnStatusDto
 import com.example.data.remote.EspnStatusTypeDto
+import com.example.data.remote.EspnTeamDetailDto
+import com.example.data.remote.EspnTeamDetailResponse
 import com.example.data.remote.EspnTeamDto
+import com.example.data.remote.EspnTeamRecordDto
 import com.example.data.remote.EspnTeamWrapperDto
 import com.example.data.remote.EspnTeamsResponse
+import com.example.data.remote.EspnRecordItemDto
 import com.example.data.remote.EspnWinProbabilityDto
 import com.example.data.remote.TheSportsDbApiService
 import com.example.data.remote.TheSportsDbSearchTeamsResponse
@@ -80,6 +84,47 @@ class SportsRepositoryImplTest {
               )
             )
         )
+      }
+
+      override suspend fun getTeamDetail(sport: String, league: String, teamId: String): EspnTeamDetailResponse {
+        return if (league == "college-football" && teamId == "127") {
+          EspnTeamDetailResponse(
+            team =
+              EspnTeamDetailDto(
+                id = "127",
+                displayName = "Michigan State Spartans",
+                standingSummary = "2nd in Big Ten",
+                record = EspnTeamRecordDto(items = listOf(EspnRecordItemDto(type = "total", summary = "8-3"))),
+                nextEvent =
+                  listOf(
+                    EspnEventDto(
+                      id = "401679999",
+                      competitions =
+                        listOf(
+                          EspnCompetitionDto(
+                            status = EspnStatusDto(type = EspnStatusTypeDto(state = "pre", shortDetail = "11/30 - 12:00 PM EST")),
+                            competitors =
+                              listOf(
+                                EspnCompetitorDto(
+                                  id = "127",
+                                  homeAway = "home",
+                                  team = EspnTeamDto(id = "127", displayName = "Michigan State Spartans", shortDisplayName = "Spartans"),
+                                ),
+                                EspnCompetitorDto(
+                                  id = "194",
+                                  homeAway = "away",
+                                  team = EspnTeamDto(id = "194", displayName = "Ohio State Buckeyes", shortDisplayName = "Ohio State"),
+                                ),
+                              ),
+                          )
+                        ),
+                    )
+                  ),
+              )
+          )
+        } else {
+          EspnTeamDetailResponse()
+        }
       }
 
       override suspend fun getScoreboard(sport: String, league: String): EspnScoreboardResponse {
@@ -241,5 +286,8 @@ class SportsRepositoryImplTest {
     assertEquals("Michigan State Spartans", dashboard[1].team.name)
     assertNull(dashboard[1].liveGame)
     assertFalse(dashboard[1].isLive)
+    assertEquals("2nd in Big Ten • 8-3", dashboard[1].standingDisplay)
+    assertEquals("vs Ohio State", dashboard[1].nextGame?.matchupDisplay)
+    assertEquals("11/30 - 12:00 PM EST", dashboard[1].nextGame?.dateTimeDisplay)
   }
 }

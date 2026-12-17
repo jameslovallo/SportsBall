@@ -93,9 +93,16 @@ data class LiveGame(
   val keyPlays: List<KeyPlay>,
 )
 
+data class NextGameInfo(
+  val matchupDisplay: String,
+  val dateTimeDisplay: String,
+)
+
 data class TeamDashboardItem(
   val team: FollowedTeam,
   val liveGame: LiveGame? = null,
+  val standingDisplay: String? = null,
+  val nextGame: NextGameInfo? = null,
 ) {
   val isLive: Boolean
     get() = liveGame != null

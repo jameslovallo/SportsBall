@@ -21,3 +21,19 @@ data class TheSportsDbTeamDto(
   val strColour1: String? = null,
   val strColour2: String? = null,
 )
+
+@JsonClass(generateAdapter = true)
+data class TheSportsDbEventsResponse(
+  val events: List<TheSportsDbEventDto>? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class TheSportsDbEventDto(
+  val idEvent: String? = null,
+  val strEvent: String? = null,
+  val strHomeTeam: String? = null,
+  val strAwayTeam: String? = null,
+  val dateEvent: String? = null,
+  val strTime: String? = null,
+  val strTimestamp: String? = null,
+)

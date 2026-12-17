@@ -45,6 +45,32 @@ data class EspnLogoDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class EspnTeamDetailResponse(
+  val team: EspnTeamDetailDto? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class EspnTeamDetailDto(
+  val id: String? = null,
+  val displayName: String? = null,
+  val standingSummary: String? = null,
+  val record: EspnTeamRecordDto? = null,
+  val nextEvent: List<EspnEventDto>? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class EspnTeamRecordDto(
+  val items: List<EspnRecordItemDto>? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class EspnRecordItemDto(
+  val description: String? = null,
+  val type: String? = null,
+  val summary: String? = null,
+)
+
+@JsonClass(generateAdapter = true)
 data class EspnScoreboardResponse(
   val events: List<EspnEventDto>? = null,
 )
@@ -69,6 +95,7 @@ data class EspnLinkDto(
 @JsonClass(generateAdapter = true)
 data class EspnCompetitionDto(
   val id: String? = null,
+  val date: String? = null,
   val competitors: List<EspnCompetitorDto>? = null,
   val status: EspnStatusDto? = null,
   val broadcasts: List<EspnBroadcastDto>? = null,
@@ -82,6 +109,7 @@ data class EspnCompetitorDto(
   val score: String? = null,
   val winner: Boolean? = null,
   val team: EspnTeamDto? = null,
+  val records: List<EspnRecordItemDto>? = null,
 )
 
 @JsonClass(generateAdapter = true)

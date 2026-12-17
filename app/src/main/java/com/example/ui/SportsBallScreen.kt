@@ -407,6 +407,8 @@ private fun DashboardContent(
             } else {
               IdleTeamCard(
                 team = item.team,
+                standingDisplay = item.standingDisplay,
+                nextGame = item.nextGame,
                 onLongPress = { onRequestRemoveTeam(item.team) },
                 modifier = placementAnim,
               )

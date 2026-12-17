@@ -12,6 +12,13 @@ interface EspnApiService {
     @Query("limit") limit: Int = 500,
   ): EspnTeamsResponse
 
+  @GET("apis/site/v2/sports/{sport}/{league}/teams/{teamId}")
+  suspend fun getTeamDetail(
+    @Path("sport") sport: String,
+    @Path("league") league: String,
+    @Path("teamId") teamId: String,
+  ): EspnTeamDetailResponse = EspnTeamDetailResponse()
+
   @GET("apis/site/v2/sports/{sport}/{league}/scoreboard")
   suspend fun getScoreboard(
     @Path("sport") sport: String,

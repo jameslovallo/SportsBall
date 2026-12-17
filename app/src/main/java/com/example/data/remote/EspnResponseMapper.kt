@@ -6,7 +6,13 @@ import com.example.domain.model.GameTeam
 import com.example.domain.model.KeyPlay
 import com.example.domain.model.LeagueDefinition
 import com.example.domain.model.LiveGame
+import com.example.domain.model.NextGameInfo
 import com.example.domain.model.TeamSearchResult
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.abs
 
 object EspnResponseMapper {
@@ -301,6 +307,217 @@ object EspnResponseMapper {
       link.rel.orEmpty().any { it.equals("summary", ignoreCase = true) || it.equals("gamecast", ignoreCase = true) }
     }?.href ?: valid.firstOrNull()?.href
   }
+
+  fun mapTeamStanding(
+    detail: EspnTeamDetailDto?,
+    scoreboardRecord: String? = null,
+  ): String? {
+    val standing = detail?.standingSummary?.trim()?.takeIf { it.isNotBlank() }
+    val record =
+      detail?.record?.items.orEmpty()
+        .firstOrNull { it.type.equals("total", ignoreCase = true) }
+        ?.summary?.trim()?.takeIf { it.isNotBlank() }
+        ?: detail?.record?.items.orEmpty().firstOrNull()?.summary?.trim()?.takeIf { it.isNotBlank() }
+        ?: scoreboardRecord?.trim()?.takeIf { it.isNotBlank() }
+
+    return when {
+      standing != null && record != null && !standing.contains(record) -> "$standing • $record"
+      standing != null -> standing
+      record != null -> record
+      else -> null
+    }
+  }
+
+  fun extractScoreboardRecord(
+    teamExternalId: String,
+    events: List<EspnEventDto>,
+  ): String? {
+    for (event in events) {
+      val competitors = event.competitions?.firstOrNull()?.competitors.orEmpty()
+      val matching =
+        competitors.firstOrNull { it.id == teamExternalId || it.team?.id == teamExternalId }
+      val summary =
+        matching?.records.orEmpty()
+          .firstOrNull { it.type.equals("total", ignoreCase = true) }
+          ?.summary?.trim()?.takeIf { it.isNotBlank() }
+          ?: matching?.records.orEmpty().firstOrNull()?.summary?.trim()?.takeIf { it.isNotBlank() }
+      if (summary != null) return summary
+    }
+    return null
+  }
+
+  fun mapNextGame(
+    teamExternalId: String,
+    events: List<EspnEventDto>,
+    nowMillis: Long = System.currentTimeMillis(),
+    timeZone: TimeZone = TimeZone.getDefault(),
+  ): NextGameInfo? {
+    val upcoming =
+      events.firstOrNull { event ->
+        val state = event.competitions?.firstOrNull()?.status?.type?.state
+        state == null || state.equals("pre", ignoreCase = true)
+      } ?: return null
+
+    val competition = upcoming.competitions?.firstOrNull()
+    val competitors = competition?.competitors.orEmpty()
+    val myCompetitor =
+      competitors.firstOrNull { it.id == teamExternalId || it.team?.id == teamExternalId }
+    val opponent =
+      competitors.firstOrNull {
+        it !== myCompetitor && it.id != teamExternalId && it.team?.id != teamExternalId
+      }
+
+    val isHome = myCompetitor?.homeAway.equals("home", ignoreCase = true)
+    val oppName =
+      opponent?.team?.shortDisplayName?.takeIf { it.isNotBlank() }
+        ?: opponent?.team?.displayName?.takeIf { it.isNotBlank() }
+        ?: opponent?.team?.abbreviation?.takeIf { it.isNotBlank() }
+
+    val matchupDisplay =
+      when {
+        oppName != null && myCompetitor != null -> if (isHome) "vs $oppName" else "@ $oppName"
+        oppName != null -> "vs $oppName"
+        !upcoming.shortName.isNullOrBlank() -> upcoming.shortName.trim()
+        !upcoming.name.isNullOrBlank() -> upcoming.name.trim()
+        else -> return null
+      }
+
+    val dateTimeDisplay =
+      formatGameDateTime(
+        isoDate = competition?.date ?: upcoming.date,
+        fallbackDetail =
+          competition?.status?.type?.shortDetail ?: competition?.status?.type?.detail,
+        nowMillis = nowMillis,
+        timeZone = timeZone,
+      )
+
+    return NextGameInfo(
+      matchupDisplay = matchupDisplay,
+      dateTimeDisplay = dateTimeDisplay,
+    )
+  }
+
+  fun mapTheSportsDbNextGame(
+    teamName: String,
+    events: List<TheSportsDbEventDto>,
+    nowMillis: Long = System.currentTimeMillis(),
+    timeZone: TimeZone = TimeZone.getDefault(),
+  ): NextGameInfo? {
+    val next = events.firstOrNull() ?: return null
+    val home = next.strHomeTeam?.trim().orEmpty()
+    val away = next.strAwayTeam?.trim().orEmpty()
+    val normalizedSelf = teamName.trim().lowercase()
+
+    val matchup =
+      when {
+        home.isNotBlank() && away.isNotBlank() -> {
+          if (home.lowercase().contains(normalizedSelf) || normalizedSelf.contains(home.lowercase())) {
+            "vs $away"
+          } else if (away.lowercase().contains(normalizedSelf) || normalizedSelf.contains(away.lowercase())) {
+            "@ $home"
+          } else {
+            next.strEvent?.trim()?.takeIf { it.isNotBlank() } ?: "$away @ $home"
+          }
+        }
+        !next.strEvent.isNullOrBlank() -> next.strEvent.trim()
+        else -> return null
+      }
+
+    val rawTimestamp =
+      next.strTimestamp?.trim()?.takeIf { it.isNotBlank() }
+        ?: listOfNotNull(
+            next.dateEvent?.trim()?.takeIf { it.isNotBlank() },
+            next.strTime?.trim()?.takeIf { it.isNotBlank() },
+          )
+          .joinToString(" ")
+          .takeIf { it.isNotBlank() }
+
+    val dateTimeDisplay =
+      formatGameDateTime(
+        isoDate = rawTimestamp,
+        fallbackDetail = next.dateEvent,
+        nowMillis = nowMillis,
+        timeZone = timeZone,
+      )
+
+    return NextGameInfo(
+      matchupDisplay = matchup,
+      dateTimeDisplay = dateTimeDisplay,
+    )
+  }
+
+  fun formatGameDateTime(
+    isoDate: String?,
+    fallbackDetail: String?,
+    nowMillis: Long = System.currentTimeMillis(),
+    timeZone: TimeZone = TimeZone.getDefault(),
+    locale: Locale = Locale.getDefault(),
+  ): String {
+    val raw = isoDate?.trim()
+    if (!raw.isNullOrBlank()) {
+      val parsed = parseIsoDate(raw)
+      if (parsed != null) {
+        val (date, hasTime) = parsed
+        val nowCal = Calendar.getInstance(timeZone, locale).apply { timeInMillis = nowMillis }
+        val gameCal = Calendar.getInstance(timeZone, locale).apply { time = date }
+        val tomorrowCal =
+          (nowCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }
+
+        val dayLabel =
+          when {
+            isSameDay(gameCal, nowCal) -> "Today"
+            isSameDay(gameCal, tomorrowCal) -> "Tomorrow"
+            else ->
+              SimpleDateFormat("EEE, MMM d", locale)
+                .apply { this.timeZone = timeZone }
+                .format(date)
+          }
+        if (!hasTime) return dayLabel
+
+        val timeLabel =
+          SimpleDateFormat("h:mm a", locale)
+            .apply { this.timeZone = timeZone }
+            .format(date)
+        return "$dayLabel • $timeLabel"
+      }
+    }
+    return fallbackDetail?.trim()?.takeIf { it.isNotBlank() } ?: "TBD"
+  }
+
+  private fun parseIsoDate(raw: String): Pair<Date, Boolean>? {
+    val utc = TimeZone.getTimeZone("UTC")
+    val patterns =
+      listOf(
+        "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'" to true,
+        "yyyy-MM-dd'T'HH:mm:ss'Z'" to true,
+        "yyyy-MM-dd'T'HH:mm'Z'" to true,
+        "yyyy-MM-dd'T'HH:mm:ssZ" to true,
+        "yyyy-MM-dd'T'HH:mm:ssXXX" to true,
+        "yyyy-MM-dd'T'HH:mm:ss" to true,
+        "yyyy-MM-dd HH:mm:ss" to true,
+        "yyyy-MM-dd" to false,
+      )
+    val normalized =
+      if (raw.endsWith("+00:00")) raw.removeSuffix("+00:00") + "Z" else raw
+    for ((pattern, hasTime) in patterns) {
+      val parsed =
+        runCatching {
+            SimpleDateFormat(pattern, Locale.US).apply {
+              isLenient = false
+              if (pattern.endsWith("'Z'") || pattern.endsWith("ss") || !hasTime) {
+                timeZone = utc
+              }
+            }.parse(normalized)
+          }
+          .getOrNull()
+      if (parsed != null) return parsed to hasTime
+    }
+    return null
+  }
+
+  private fun isSameDay(a: Calendar, b: Calendar): Boolean =
+    a.get(Calendar.YEAR) == b.get(Calendar.YEAR) &&
+      a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
 
   fun buildCompositeId(
     source: DataSource,

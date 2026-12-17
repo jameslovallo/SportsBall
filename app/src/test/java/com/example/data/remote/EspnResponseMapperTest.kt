@@ -240,4 +240,54 @@ class EspnResponseMapperTest {
     assertNull(EspnResponseMapper.normalizeHex("not-hex"))
     assertNull(EspnResponseMapper.normalizeHex("123"))
   }
+
+  @Test
+  fun `mapTeamStanding combines standing summary and overall record`() {
+    val detail =
+      EspnTeamDetailDto(
+        standingSummary = "1st in NFC North",
+        record = EspnTeamRecordDto(items = listOf(EspnRecordItemDto(type = "total", summary = "12-2"))),
+      )
+    assertEquals("1st in NFC North • 12-2", EspnResponseMapper.mapTeamStanding(detail))
+    assertEquals(
+      "12-2",
+      EspnResponseMapper.mapTeamStanding(detail = null, scoreboardRecord = "12-2"),
+    )
+    assertNull(EspnResponseMapper.mapTeamStanding(detail = null, scoreboardRecord = null))
+  }
+
+  @Test
+  fun `mapNextGame extracts opponent matchup and formats UTC date in target timezone`() {
+    val utc = java.util.TimeZone.getTimeZone("UTC")
+    val nowMillis = 1766000000000L // 2025-12-17T19:33:20Z
+    val event =
+      EspnEventDto(
+        id = "500",
+        date = "2025-12-18T18:00Z",
+        competitions =
+          listOf(
+            EspnCompetitionDto(
+              status = EspnStatusDto(type = EspnStatusTypeDto(state = "pre", shortDetail = "12/18 - 1:00 PM EST")),
+              competitors =
+                listOf(
+                  EspnCompetitorDto(
+                    id = "8",
+                    homeAway = "away",
+                    team = EspnTeamDto(id = "8", shortDisplayName = "Lions"),
+                  ),
+                  EspnCompetitorDto(
+                    id = "3",
+                    homeAway = "home",
+                    team = EspnTeamDto(id = "3", shortDisplayName = "Bears"),
+                  ),
+                ),
+            )
+          ),
+      )
+
+    val next = EspnResponseMapper.mapNextGame("8", listOf(event), nowMillis = nowMillis, timeZone = utc)
+    assertNotNull(next)
+    assertEquals("@ Bears", next!!.matchupDisplay)
+    assertTrue(next.dateTimeDisplay.startsWith("Tomorrow"))
+  }
 }

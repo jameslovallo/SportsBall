@@ -18,6 +18,7 @@ import com.example.domain.model.FollowedTeam
 import com.example.domain.model.GameTeam
 import com.example.domain.model.KeyPlay
 import com.example.domain.model.LiveGame
+import com.example.domain.model.NextGameInfo
 import com.example.domain.model.SearchCategoryGroup
 import com.example.domain.model.SearchLeagueGroup
 import com.example.domain.model.TeamDashboardItem
@@ -251,15 +252,14 @@ class SportsBallUiTest {
     composeTestRule.onNodeWithTag("open_service_action_CBS").assertIsDisplayed()
     composeTestRule.onNodeWithText("Key plays").assertIsDisplayed()
     composeTestRule.onNodeWithTag("scoring_play_p1").assertIsDisplayed()
-    assertEquals(
-      0,
-      composeTestRule.onAllNodes(androidx.compose.ui.test.hasText("Michigan State Spartans")).fetchSemanticsNodes().size,
-    )
+    composeTestRule.onNodeWithText("Michigan State Spartans", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("1st in Big Ten • 9-2", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Next: @ Ohio State • Sat, Nov 30 • 12:00 PM", useUnmergedTree = true).assertIsDisplayed()
   }
 
   @Test
   @Config(sdk = [36], qualifiers = "w768dp-h1024dp")
-  fun `live game renders side-by-side and idle card shows logo with no text on 768dp tablet portrait`() {
+  fun `live game renders side-by-side and idle card shows team name, standing, and next game on 768dp tablet portrait`() {
     val (state, _) = createLiveAndIdleState()
 
     composeTestRule.setContent {
@@ -282,10 +282,9 @@ class SportsBallUiTest {
     composeTestRule.onNodeWithTag("live_game_card_401671789").assertIsDisplayed()
     composeTestRule.onNodeWithTag("live_game_details_401671789").assertIsDisplayed()
     composeTestRule.onNodeWithTag("idle_team_card_espn:football:college-football:127").assertIsDisplayed()
-    assertEquals(
-      0,
-      composeTestRule.onAllNodes(androidx.compose.ui.test.hasText("Michigan State Spartans")).fetchSemanticsNodes().size,
-    )
+    composeTestRule.onNodeWithText("Michigan State Spartans", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("1st in Big Ten • 9-2", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Next: @ Ohio State • Sat, Nov 30 • 12:00 PM", useUnmergedTree = true).assertIsDisplayed()
   }
 
   @Test
@@ -566,7 +565,12 @@ class SportsBallUiTest {
       dashboardItems =
         listOf(
           TeamDashboardItem(lions, liveGame = liveGame),
-          TeamDashboardItem(spartans, liveGame = null),
+          TeamDashboardItem(
+            spartans,
+            liveGame = null,
+            standingDisplay = "1st in Big Ten • 9-2",
+            nextGame = NextGameInfo("@ Ohio State", "Sat, Nov 30 • 12:00 PM"),
+          ),
         ),
     ) to liveGame
   }
