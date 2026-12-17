@@ -29,11 +29,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -256,8 +257,7 @@ fun SportsBallScreen(
     Box(
       modifier =
         Modifier.fillMaxSize()
-          .padding(innerPadding)
-          .navigationBarsPadding(),
+          .padding(innerPadding),
     ) {
       if (uiState.isSearchActive) {
         TeamSearchContent(
@@ -341,11 +341,20 @@ private fun DashboardContent(
   onToggleLiveGamePinned: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
   Column(modifier = modifier.fillMaxSize()) {
-    if (isLoading) {
-      LinearProgressIndicator(
-        modifier = Modifier.fillMaxWidth().testTag("dashboard_loading_indicator"),
-      )
+    // Keep the progress slot in place so showing the loader does not shift the dashboard.
+    Box(
+      modifier =
+        Modifier.fillMaxWidth()
+          .height(4.dp)
+          .testTag("dashboard_loading_slot")
+    ) {
+      if (isLoading) {
+        LinearProgressIndicator(
+          modifier = Modifier.fillMaxSize().testTag("dashboard_loading_indicator"),
+        )
+      }
     }
 
     if (items.isEmpty()) {
@@ -365,7 +374,8 @@ private fun DashboardContent(
 
         LazyVerticalGrid(
           columns = GridCells.Fixed(columns),
-          contentPadding = PaddingValues(16.dp),
+          contentPadding =
+            PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + bottomInset),
           horizontalArrangement = Arrangement.spacedBy(16.dp),
           verticalArrangement = Arrangement.spacedBy(16.dp),
           modifier = Modifier.fillMaxSize().testTag("dashboard_grid"),

@@ -6,9 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,6 +50,7 @@ fun TeamSearchContent(
   onToggleTeamFollow: (TeamSearchResult) -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
   Column(modifier = modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
     if (isSearching) {
       LinearProgressIndicator(
@@ -107,7 +111,8 @@ fun TeamSearchContent(
 
       else -> {
         LazyColumn(
-          contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+          contentPadding =
+            PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 12.dp + bottomInset),
           verticalArrangement = Arrangement.spacedBy(16.dp),
           modifier = Modifier.widthIn(max = 760.dp).fillMaxSize().testTag("search_results_list"),
         ) {
