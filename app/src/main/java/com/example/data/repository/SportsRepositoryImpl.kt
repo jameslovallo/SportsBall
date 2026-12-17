@@ -19,6 +19,7 @@ import com.example.domain.model.SearchLeagueGroup
 import com.example.domain.model.SupportedLeagues
 import com.example.domain.model.TeamDashboardItem
 import com.example.domain.model.TeamSearchResult
+import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -264,13 +265,13 @@ class SportsRepositoryImpl(
                         teamExternalId = team.externalTeamId,
                         events = teamScoreboardEvents,
                       )
-                    val standing =
+                    var standing =
                       EspnResponseMapper.mapTeamStanding(
                         detail = detail,
                         scoreboardRecord = scoreboardRecord,
                       )
                     val now = clockMillis()
-                    val nextGame =
+                    var nextGame =
                       EspnResponseMapper.mapNextGame(
                         teamExternalId = team.externalTeamId,
                         events = detail?.nextEvent.orEmpty(),
@@ -281,6 +282,76 @@ class SportsRepositoryImpl(
                           events = teamScoreboardEvents,
                           nowMillis = now,
                         )
+
+                    val needsScheduleLookup =
+                      nextGame == null ||
+                        standing == null ||
+                        EspnResponseMapper.isZeroPlaceholderStanding(standing)
+
+                    if (needsScheduleLookup) {
+                      val currentSchedule =
+                        try {
+                          espnApi.getTeamSchedule(
+                            team.sportSlug,
+                            team.leagueSlug,
+                            team.externalTeamId,
+                          )
+                        } catch (ce: CancellationException) {
+                          throw ce
+                        } catch (_: Exception) {
+                          null
+                        }
+
+                      if (nextGame == null && currentSchedule != null) {
+                        nextGame =
+                          EspnResponseMapper.mapNextGame(
+                            teamExternalId = team.externalTeamId,
+                            events = currentSchedule.events.orEmpty(),
+                            nowMillis = now,
+                          )
+                      }
+
+                      if (standing == null || (nextGame == null && EspnResponseMapper.isZeroPlaceholderStanding(standing))) {
+                        val scheduleStanding =
+                          EspnResponseMapper.mapScheduleStanding(
+                            schedule = currentSchedule,
+                            teamExternalId = team.externalTeamId,
+                            includeSeasonSuffix = false,
+                          )
+                        if (scheduleStanding != null) {
+                          standing = scheduleStanding
+                        } else {
+                          val currentYear =
+                            currentSchedule?.season?.year
+                              ?: Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.YEAR)
+                          val prevSchedule =
+                            try {
+                              espnApi.getTeamSchedule(
+                                team.sportSlug,
+                                team.leagueSlug,
+                                team.externalTeamId,
+                                season = currentYear - 1,
+                              )
+                            } catch (ce: CancellationException) {
+                              throw ce
+                            } catch (_: Exception) {
+                              null
+                            }
+                          val prevStanding =
+                            EspnResponseMapper.mapScheduleStanding(
+                              schedule = prevSchedule,
+                              teamExternalId = team.externalTeamId,
+                              includeSeasonSuffix = true,
+                            )
+                          if (prevStanding != null) {
+                            standing = prevStanding
+                          } else if (EspnResponseMapper.isZeroPlaceholderStanding(standing)) {
+                            standing = null
+                          }
+                        }
+                      }
+                    }
+
                     team.id to (standing to nextGame)
                   }
                   DataSource.THESPORTSDB -> {

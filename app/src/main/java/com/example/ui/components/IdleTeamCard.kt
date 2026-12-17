@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.EventBusy
 import androidx.compose.material.icons.rounded.Leaderboard
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Card
@@ -216,7 +217,7 @@ fun IdleTeamCard(
           modifier = Modifier.testTag("idle_team_next_game_${team.id}"),
         ) {
           Icon(
-            imageVector = Icons.Rounded.Schedule,
+            imageVector = if (nextGame != null) Icons.Rounded.Schedule else Icons.Rounded.EventBusy,
             contentDescription = null,
             tint = secondaryTextColor,
             modifier = Modifier.size(16.dp),

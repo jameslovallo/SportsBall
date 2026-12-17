@@ -320,12 +320,113 @@ object EspnResponseMapper {
         ?: detail?.record?.items.orEmpty().firstOrNull()?.summary?.trim()?.takeIf { it.isNotBlank() }
         ?: scoreboardRecord?.trim()?.takeIf { it.isNotBlank() }
 
-    return when {
+    return formatStandingAndRecord(standing, record)
+  }
+
+  fun mapScheduleStanding(
+    schedule: EspnTeamScheduleResponse?,
+    teamExternalId: String,
+    includeSeasonSuffix: Boolean = false,
+  ): String? {
+    if (schedule == null) return null
+    val standing = schedule.team?.standingSummary?.trim()?.takeIf { it.isNotBlank() }
+    val events = schedule.events.orEmpty()
+    val hasCompletedGames =
+      events.any { event ->
+        val statusType = event.competitions?.firstOrNull()?.status?.type
+        statusType?.completed == true || statusType?.state.equals("post", ignoreCase = true)
+      }
+    val rawRecord =
+      schedule.team?.recordSummary?.trim()?.takeIf { it.isNotBlank() }
+        ?: computeRecordFromEvents(teamExternalId, events)
+
+    val usableRecord =
+      if (!hasCompletedGames && isZeroRecord(rawRecord)) null else rawRecord
+
+    val usableStanding =
+      if (!hasCompletedGames && standing != null && isZeroRecord(rawRecord)) {
+        null
+      } else {
+        standing
+      }
+
+    val formatted = formatStandingAndRecord(usableStanding, usableRecord) ?: return null
+    if (!includeSeasonSuffix) return formatted
+
+    val seasonLabel =
+      schedule.season?.displayName?.trim()?.takeIf { it.isNotBlank() }
+        ?: schedule.season?.year?.toString()
+    return if (seasonLabel != null && !formatted.contains(seasonLabel)) {
+      "$formatted ($seasonLabel)"
+    } else {
+      formatted
+    }
+  }
+
+  fun isZeroPlaceholderStanding(standingDisplay: String?): Boolean {
+    if (standingDisplay.isNullOrBlank()) return false
+    val tokens = standingDisplay.split("•").map { it.trim() }
+    return tokens.any { isZeroRecord(it) }
+  }
+
+  private fun isZeroRecord(record: String?): Boolean {
+    val clean = record?.trim()?.takeIf { it.isNotBlank() } ?: return false
+    val match = Regex("""^(\d+)-(\d+)(?:-(\d+))?$""").find(clean) ?: return false
+    return match.groupValues.drop(1).filter { it.isNotEmpty() }.all { it == "0" }
+  }
+
+  private fun formatStandingAndRecord(standing: String?, record: String?): String? =
+    when {
       standing != null && record != null && !standing.contains(record) -> "$standing • $record"
       standing != null -> standing
       record != null -> record
       else -> null
     }
+
+  fun computeRecordFromEvents(
+    teamExternalId: String,
+    events: List<EspnEventDto>,
+  ): String? {
+    var wins = 0
+    var losses = 0
+    var ties = 0
+
+    for (event in events) {
+      val competition = event.competitions?.firstOrNull() ?: continue
+      val statusType = competition.status?.type
+      val isCompleted =
+        statusType?.completed == true || statusType?.state.equals("post", ignoreCase = true)
+      if (!isCompleted) continue
+
+      val competitors = competition.competitors.orEmpty()
+      val mine =
+        competitors.firstOrNull { it.id == teamExternalId || it.team?.id == teamExternalId }
+          ?: continue
+      val opponent =
+        competitors.firstOrNull {
+          it !== mine && it.id != teamExternalId && it.team?.id != teamExternalId
+        }
+
+      when {
+        mine.winner == true -> wins++
+        opponent?.winner == true -> losses++
+        else -> {
+          val myScore = mine.score?.trim()?.toIntOrNull()
+          val oppScore = opponent?.score?.trim()?.toIntOrNull()
+          if (myScore != null && oppScore != null) {
+            when {
+              myScore > oppScore -> wins++
+              myScore < oppScore -> losses++
+              else -> ties++
+            }
+          }
+        }
+      }
+    }
+
+    val total = wins + losses + ties
+    if (total == 0) return null
+    return if (ties > 0) "$wins-$losses-$ties" else "$wins-$losses"
   }
 
   fun extractScoreboardRecord(

@@ -21,6 +21,9 @@ import com.example.data.remote.EspnTeamRecordDto
 import com.example.data.remote.EspnTeamWrapperDto
 import com.example.data.remote.EspnTeamsResponse
 import com.example.data.remote.EspnRecordItemDto
+import com.example.data.remote.EspnScheduleSeasonDto
+import com.example.data.remote.EspnScheduleTeamDto
+import com.example.data.remote.EspnTeamScheduleResponse
 import com.example.data.remote.EspnWinProbabilityDto
 import com.example.data.remote.TheSportsDbApiService
 import com.example.data.remote.TheSportsDbSearchTeamsResponse
@@ -124,6 +127,33 @@ class SportsRepositoryImplTest {
           )
         } else {
           EspnTeamDetailResponse()
+        }
+      }
+
+      override suspend fun getTeamSchedule(
+        sport: String,
+        league: String,
+        teamId: String,
+        season: Int?,
+      ): EspnTeamScheduleResponse {
+        return when {
+          league == "college-football" && teamId == "127" && season == null ->
+            EspnTeamScheduleResponse(
+              season = EspnScheduleSeasonDto(year = 2026, displayName = "2026"),
+              team = EspnScheduleTeamDto(id = "127", recordSummary = "0-0"),
+              events = emptyList(),
+            )
+          league == "college-football" && teamId == "127" && season == 2025 ->
+            EspnTeamScheduleResponse(
+              season = EspnScheduleSeasonDto(year = 2025, displayName = "2025"),
+              team =
+                EspnScheduleTeamDto(
+                  id = "127",
+                  standingSummary = "11th in Big Ten",
+                  recordSummary = "5-7",
+                ),
+            )
+          else -> EspnTeamScheduleResponse()
         }
       }
 
@@ -289,5 +319,48 @@ class SportsRepositoryImplTest {
     assertEquals("2nd in Big Ten • 8-3", dashboard[1].standingDisplay)
     assertEquals("vs Ohio State", dashboard[1].nextGame?.matchupDisplay)
     assertEquals("11/30 - 12:00 PM EST", dashboard[1].nextGame?.dateTimeDisplay)
+  }
+
+  @Test
+  fun `fetchDashboard falls back to previous season standing when team season ended`() = runTest {
+    val offseasonEspnApi =
+      object : EspnApiService {
+        override suspend fun getTeams(sport: String, league: String, limit: Int) = fakeEspnApi.getTeams(sport, league, limit)
+
+        override suspend fun getScoreboard(sport: String, league: String) = EspnScoreboardResponse(events = emptyList())
+
+        override suspend fun getGameSummary(sport: String, league: String, eventId: String) = EspnGameSummaryResponse()
+
+        override suspend fun getTeamDetail(sport: String, league: String, teamId: String) =
+          EspnTeamDetailResponse(
+            team = EspnTeamDetailDto(id = "127", standingSummary = null, record = null, nextEvent = emptyList())
+          )
+
+        override suspend fun getTeamSchedule(sport: String, league: String, teamId: String, season: Int?) =
+          fakeEspnApi.getTeamSchedule(sport, league, teamId, season)
+      }
+
+    val repo = SportsRepositoryImpl(FakeFollowedTeamDao(), offseasonEspnApi, fakeSportsDbApi, testLeagues, Dispatchers.Unconfined)
+    val spartans =
+      FollowedTeam(
+        id = "espn:football:college-football:127",
+        source = DataSource.ESPN,
+        externalTeamId = "127",
+        sportSlug = "football",
+        leagueSlug = "college-football",
+        sportDisplayName = "American Football",
+        leagueDisplayName = "NCAA Division 1",
+        name = "Michigan State Spartans",
+        shortName = "Spartans",
+        abbreviation = "MSU",
+        primaryColorHex = "#18453B",
+        alternateColorHex = "#FFFFFF",
+        logoUrl = null,
+      )
+
+    val dashboard = repo.fetchDashboard(listOf(spartans))
+    assertEquals(1, dashboard.size)
+    assertNull(dashboard[0].nextGame)
+    assertEquals("11th in Big Ten • 5-7 (2025)", dashboard[0].standingDisplay)
   }
 }

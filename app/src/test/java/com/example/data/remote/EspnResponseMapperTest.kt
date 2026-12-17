@@ -290,4 +290,72 @@ class EspnResponseMapperTest {
     assertEquals("@ Bears", next!!.matchupDisplay)
     assertTrue(next.dateTimeDisplay.startsWith("Tomorrow"))
   }
+
+  @Test
+  fun `mapScheduleStanding formats previous season standing and computes record from completed events`() {
+    val prevSchedule =
+      EspnTeamScheduleResponse(
+        season = EspnScheduleSeasonDto(year = 2025, displayName = "2025"),
+        team = EspnScheduleTeamDto(id = "6", standingSummary = "2nd in AL Central", recordSummary = null),
+        events =
+          listOf(
+            EspnEventDto(
+              id = "g1",
+              competitions =
+                listOf(
+                  EspnCompetitionDto(
+                    status = EspnStatusDto(type = EspnStatusTypeDto(state = "post", completed = true)),
+                    competitors =
+                      listOf(
+                        EspnCompetitorDto(id = "6", winner = true),
+                        EspnCompetitorDto(id = "5", winner = false),
+                      ),
+                  )
+                ),
+            ),
+            EspnEventDto(
+              id = "g2",
+              competitions =
+                listOf(
+                  EspnCompetitionDto(
+                    status = EspnStatusDto(type = EspnStatusTypeDto(state = "post", completed = true)),
+                    competitors =
+                      listOf(
+                        EspnCompetitorDto(id = "6", winner = true),
+                        EspnCompetitorDto(id = "5", winner = false),
+                      ),
+                  )
+                ),
+            ),
+            EspnEventDto(
+              id = "g3",
+              competitions =
+                listOf(
+                  EspnCompetitionDto(
+                    status = EspnStatusDto(type = EspnStatusTypeDto(state = "post", completed = true)),
+                    competitors =
+                      listOf(
+                        EspnCompetitorDto(id = "6", winner = false),
+                        EspnCompetitorDto(id = "4", winner = true),
+                      ),
+                  )
+                ),
+            ),
+          ),
+      )
+
+    assertEquals(
+      "2nd in AL Central • 2-1 (2025)",
+      EspnResponseMapper.mapScheduleStanding(prevSchedule, teamExternalId = "6", includeSeasonSuffix = true),
+    )
+
+    val unstartedOffseason =
+      EspnTeamScheduleResponse(
+        season = EspnScheduleSeasonDto(year = 2026, displayName = "2026"),
+        team = EspnScheduleTeamDto(id = "6", standingSummary = "1st in AL Central", recordSummary = "0-0"),
+        events = emptyList(),
+      )
+    assertNull(EspnResponseMapper.mapScheduleStanding(unstartedOffseason, teamExternalId = "6"))
+    assertTrue(EspnResponseMapper.isZeroPlaceholderStanding("1st in AL Central • 0-0"))
+  }
 }

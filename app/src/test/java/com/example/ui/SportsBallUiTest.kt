@@ -339,6 +339,59 @@ class SportsBallUiTest {
   }
 
   @Test
+  @Config(sdk = [36], qualifiers = "w390dp-h844dp")
+  fun `idle card shows Season has ended and last season standing when no upcoming game exists`() {
+    val tigers =
+      FollowedTeam(
+        id = "espn:baseball:mlb:6",
+        source = DataSource.ESPN,
+        externalTeamId = "6",
+        sportSlug = "baseball",
+        leagueSlug = "mlb",
+        sportDisplayName = "Baseball",
+        leagueDisplayName = "MLB",
+        name = "Detroit Tigers",
+        shortName = "Tigers",
+        abbreviation = "DET",
+        primaryColorHex = "#0C2340",
+        alternateColorHex = "#FA4616",
+        logoUrl = null,
+      )
+
+    composeTestRule.setContent {
+      SportsBallTheme(dynamicColor = false) {
+        SportsBallScreen(
+          uiState =
+            SportsBallUiState(
+              followedTeams = listOf(tigers),
+              dashboardItems =
+                listOf(
+                  TeamDashboardItem(
+                    team = tigers,
+                    liveGame = null,
+                    standingDisplay = "2nd in AL Central • 86-76 (2025)",
+                    nextGame = null,
+                  )
+                ),
+            ),
+          onOpenSearch = {},
+          onCloseSearch = {},
+          onSearchQueryChange = {},
+          onToggleTeamFollow = {},
+          onRequestRemoveTeam = {},
+          onDismissRemoveTeam = {},
+          onConfirmRemoveTeam = {},
+        )
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("Detroit Tigers", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("2nd in AL Central • 86-76 (2025)", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Season has ended", useUnmergedTree = true).assertIsDisplayed()
+  }
+
+  @Test
   @Config(sdk = [36], qualifiers = "w768dp-h1024dp")
   fun `tapping live game card collapses details and transitions multi-column layout`() {
     val (initialState, _) = createLiveAndIdleState()
