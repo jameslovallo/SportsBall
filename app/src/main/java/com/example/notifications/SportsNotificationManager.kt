@@ -270,7 +270,7 @@ class SportsNotificationManager(
     }
 
     val notifId = scoreNotificationId(game.eventId)
-    NotificationManagerCompat.from(appContext).notify(notifId, builder.build())
+    notifySafely(notifId, builder.build())
   }
 
   suspend fun postLiveActivityNotification(
@@ -288,8 +288,9 @@ class SportsNotificationManager(
         buildFullGameCardNotification(game, notifId)
       }
 
-    NotificationManagerCompat.from(appContext).notify(notifId, notification)
-    activeLiveNotificationIds += game.eventId
+    if (notifySafely(notifId, notification)) {
+      activeLiveNotificationIds += game.eventId
+    }
   }
 
   private suspend fun buildFullGameCardNotification(
@@ -498,7 +499,11 @@ class SportsNotificationManager(
               )
               .build()
           )
-      runCatching { builder.setRequestPromotedOngoing(true) }
+      runCatching {
+        Notification.Builder::class.java
+          .getMethod("setRequestPromotedOngoing", Boolean::class.javaPrimitiveType)
+          .invoke(builder, true)
+      }
 
       createWatchPendingIntent(game.eventId, game.gameUrl)?.let { watchIntent ->
         builder.addAction(
@@ -541,6 +546,17 @@ class SportsNotificationManager(
 
   fun cancelAllLiveActivities() {
     activeLiveNotificationIds.toList().forEach { cancelLiveNotification(it) }
+  }
+
+  private fun notifySafely(notifId: Int, notification: Notification): Boolean {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+      ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) !=
+        PackageManager.PERMISSION_GRANTED
+    ) {
+      return false
+    }
+    NotificationManagerCompat.from(appContext).notify(notifId, notification)
+    return true
   }
 
   private fun boldIfLeading(text: String, isLeading: Boolean): CharSequence {

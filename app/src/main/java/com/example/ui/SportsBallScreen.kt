@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
@@ -152,15 +153,30 @@ fun SportsBallRoute(
     onRequestNotificationPermission = requestPermissionIfNeeded,
     onOpenLiveUpdateSettings = {
       val promotedIntent =
-        Intent("android.settings.MANAGE_APP_PROMOTED_NOTIFICATIONS").apply {
-          putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+          Intent("android.settings.MANAGE_APP_PROMOTED_NOTIFICATIONS").apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+          }
+        } else {
+          null
         }
       val fallbackIntent =
-        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-          putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+          Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+          }
+        } else {
+          Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", context.packageName, null),
+          )
         }
-      runCatching { context.startActivity(promotedIntent) }
-        .onFailure { runCatching { context.startActivity(fallbackIntent) } }
+      if (promotedIntent != null) {
+        runCatching { context.startActivity(promotedIntent) }
+          .onFailure { runCatching { context.startActivity(fallbackIntent) } }
+      } else {
+        runCatching { context.startActivity(fallbackIntent) }
+      }
     },
     onToggleScoreAlerts = { enabled ->
       if (enabled) requestPermissionIfNeeded()
