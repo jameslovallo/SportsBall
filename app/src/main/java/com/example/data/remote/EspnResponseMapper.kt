@@ -172,7 +172,7 @@ object EspnResponseMapper {
     val name = teamDto?.displayName ?: teamDto?.shortDisplayName ?: "Team"
     val shortName = teamDto?.shortDisplayName ?: name
     val abbr = teamDto?.abbreviation ?: shortName.take(3).uppercase()
-    val logo = teamDto?.logos?.firstOrNull { !it.href.isNullOrBlank() }?.href ?: teamDto?.logo
+    val logo = selectTeamLogo(teamDto)
     return GameTeam(
       id = id,
       name = name,
@@ -220,7 +220,9 @@ object EspnResponseMapper {
     val result = linkedMapOf<String, BroadcastNetwork>()
     val allBroadcasts = competition.broadcasts.orEmpty() + summaryCompetition?.broadcasts.orEmpty()
     for (b in allBroadcasts) {
-      for (name in b.names.orEmpty()) {
+      if (b.type?.shortName.equals("Radio", ignoreCase = true)) continue
+      val names = b.names.orEmpty() + listOfNotNull(b.media?.shortName)
+      for (name in names) {
         val clean = name.trim()
         if (clean.isNotBlank() && !result.containsKey(clean.lowercase())) {
           result[clean.lowercase()] = BroadcastNetwork(name = clean, market = b.market)
@@ -313,14 +315,29 @@ object EspnResponseMapper {
     scoreboardRecord: String? = null,
   ): String? {
     val standing = detail?.standingSummary?.trim()?.takeIf { it.isNotBlank() }
+    val items = detail?.record?.items.orEmpty()
+    val totalItem = items.firstOrNull { it.type.equals("total", ignoreCase = true) }
     val record =
-      detail?.record?.items.orEmpty()
-        .firstOrNull { it.type.equals("total", ignoreCase = true) }
-        ?.summary?.trim()?.takeIf { it.isNotBlank() }
-        ?: detail?.record?.items.orEmpty().firstOrNull()?.summary?.trim()?.takeIf { it.isNotBlank() }
+      totalItem?.let { recordSummaryFromItem(it) }
+        ?: items.firstNotNullOfOrNull { recordSummaryFromItem(it) }
         ?: scoreboardRecord?.trim()?.takeIf { it.isNotBlank() }
 
     return formatStandingAndRecord(standing, record)
+  }
+
+  private fun recordSummaryFromItem(item: EspnRecordItemDto): String? {
+    item.summary?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
+    val stats = item.stats.orEmpty()
+    val wins = statInt(stats, "wins") ?: return null
+    val losses = statInt(stats, "losses") ?: return null
+    val ties = statInt(stats, "ties") ?: 0
+    return if (ties > 0) "$wins-$losses-$ties" else "$wins-$losses"
+  }
+
+  private fun statInt(stats: List<EspnRecordStatDto>, name: String): Int? {
+    val raw = stats.firstOrNull { it.name.equals(name, ignoreCase = true) }?.value?.trim() ?: return null
+    if (raw.isBlank()) return null
+    return raw.toIntOrNull() ?: raw.toDoubleOrNull()?.toInt()
   }
 
   fun mapScheduleStanding(
@@ -336,9 +353,18 @@ object EspnResponseMapper {
         val statusType = event.competitions?.firstOrNull()?.status?.type
         statusType?.completed == true || statusType?.state.equals("post", ignoreCase = true)
       }
+    val computedRecord = computeRecordFromEvents(teamExternalId, events)
+    val teamRecord = schedule.team?.recordSummary?.trim()?.takeIf { it.isNotBlank() }
+    val requestedDifferentSeason =
+      schedule.requestedSeason?.year != null &&
+        schedule.season?.year != null &&
+        schedule.requestedSeason.year != schedule.season.year
     val rawRecord =
-      schedule.team?.recordSummary?.trim()?.takeIf { it.isNotBlank() }
-        ?: computeRecordFromEvents(teamExternalId, events)
+      if (requestedDifferentSeason) {
+        computedRecord ?: teamRecord
+      } else {
+        teamRecord ?: computedRecord
+      }
 
     val hasRealRecord = rawRecord != null && !isZeroRecord(rawRecord)
     val usableRecord = if (!hasCompletedGames && !hasRealRecord) null else rawRecord
@@ -354,13 +380,98 @@ object EspnResponseMapper {
     if (!includeSeasonSuffix) return formatted
 
     val seasonLabel =
-      schedule.season?.displayName?.trim()?.takeIf { it.isNotBlank() }
+      schedule.requestedSeason?.displayName?.trim()?.takeIf { it.isNotBlank() }
+        ?: schedule.requestedSeason?.year?.toString()
+        ?: schedule.season?.displayName?.trim()?.takeIf { it.isNotBlank() }
         ?: schedule.season?.year?.toString()
     return if (seasonLabel != null && !formatted.contains(seasonLabel)) {
       "$formatted ($seasonLabel)"
     } else {
       formatted
     }
+  }
+
+  fun extractScheduleRecord(
+    schedule: EspnTeamScheduleResponse?,
+    teamExternalId: String,
+    expectedSeasonYear: Int? = null,
+  ): String? {
+    if (schedule == null) return null
+    val events = schedule.events.orEmpty()
+    val computedRecord = computeRecordFromEvents(teamExternalId, events)
+    val responseSeasonYear = schedule.season?.year
+    val recordIsForExpectedSeason =
+      expectedSeasonYear == null ||
+        responseSeasonYear == null ||
+        responseSeasonYear == expectedSeasonYear
+    val teamRecord =
+      schedule.team?.recordSummary?.trim()?.takeIf { it.isNotBlank() }?.takeIf {
+        recordIsForExpectedSeason && !isZeroRecord(it)
+      }
+    return teamRecord ?: computedRecord
+  }
+
+  fun findUpcomingCurrentSeasonEvent(
+    schedule: EspnTeamScheduleResponse?,
+    detailNextEvents: List<EspnEventDto>,
+    nowMillis: Long = System.currentTimeMillis(),
+  ): EspnEventDto? {
+    val season = schedule?.season
+    if (season?.type == 4) return null
+    val seasonYear = season?.year
+    val candidates = schedule?.events.orEmpty() + detailNextEvents
+    return candidates
+      .filter { event ->
+        val eventSeasonYear = event.season?.year
+        (eventSeasonYear == null || seasonYear == null || eventSeasonYear == seasonYear) &&
+          isUpcomingEvent(event, nowMillis)
+      }
+      .minByOrNull { event -> parseEventDateMillis(event) ?: Long.MAX_VALUE }
+  }
+
+  fun isSeasonEnded(
+    schedule: EspnTeamScheduleResponse?,
+    upcomingEvent: EspnEventDto?,
+  ): Boolean {
+    val seasonType = schedule?.season?.type
+    if (seasonType == 4) return true
+    if (upcomingEvent != null) return false
+    if (seasonType == 3) return true
+    val seasonYear = schedule?.season?.year
+    return schedule?.events.orEmpty().any { event ->
+      val eventSeasonYear = event.season?.year
+      val matchesSeason = eventSeasonYear == null || seasonYear == null || eventSeasonYear == seasonYear
+      if (!matchesSeason) return@any false
+      val statusType = event.competitions?.firstOrNull()?.status?.type
+      statusType?.completed == true || statusType?.state.equals("post", ignoreCase = true)
+    }
+  }
+
+  private fun isUpcomingEvent(event: EspnEventDto, nowMillis: Long): Boolean {
+    val statusType = event.competitions?.firstOrNull()?.status?.type
+    val state = statusType?.state
+    if (state != null && !state.equals("pre", ignoreCase = true)) return false
+    val dateMillis = parseEventDateMillis(event) ?: return true
+    return dateMillis >= nowMillis
+  }
+
+  private fun parseEventDateMillis(event: EspnEventDto): Long? {
+    val raw =
+      event.competitions?.firstOrNull()?.date?.trim()?.takeIf { it.isNotBlank() }
+        ?: event.date?.trim()?.takeIf { it.isNotBlank() }
+        ?: return null
+    return parseIsoDate(raw)?.first?.time
+  }
+
+  private fun selectTeamLogo(teamDto: EspnTeamDto?): String? {
+    val logos = teamDto?.logos.orEmpty()
+    val defaultLogo =
+      logos.firstOrNull { logo ->
+        !logo.href.isNullOrBlank() && logo.rel?.any { it.equals("default", ignoreCase = true) } == true
+      }
+    return defaultLogo?.href
+      ?: logos.firstOrNull { !it.href.isNullOrBlank() }?.href
+      ?: teamDto?.logo
   }
 
   fun isZeroPlaceholderStanding(standingDisplay: String?): Boolean {
@@ -497,9 +608,24 @@ object EspnResponseMapper {
         timeZone = timeZone,
       )
 
+    val broadcasts = competition?.let { extractBroadcasts(it, null) }.orEmpty()
+    val watchDisplay =
+      broadcasts
+        .map { it.name.trim() }
+        .filter { it.isNotBlank() }
+        .distinct()
+        .take(3)
+        .joinToString(", ")
+        .takeIf { it.isNotBlank() }
+
     return NextGameInfo(
       matchupDisplay = matchupDisplay,
       dateTimeDisplay = dateTimeDisplay,
+      opponentLogoUrl = selectTeamLogo(opponent?.team),
+      opponentName =
+        opponent?.team?.displayName?.takeIf { it.isNotBlank() }
+          ?: opponent?.team?.shortDisplayName?.takeIf { it.isNotBlank() },
+      watchDisplay = watchDisplay,
     )
   }
 

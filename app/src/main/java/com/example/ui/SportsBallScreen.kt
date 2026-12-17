@@ -409,6 +409,7 @@ private fun DashboardContent(
                 team = item.team,
                 standingDisplay = item.standingDisplay,
                 nextGame = item.nextGame,
+                seasonEnded = item.seasonEnded,
                 onLongPress = { onRequestRemoveTeam(item.team) },
                 modifier = placementAnim,
               )

@@ -362,7 +362,8 @@ class SportsRepositoryImplTest {
     val dashboard = repo.fetchDashboard(listOf(spartans))
     assertEquals(1, dashboard.size)
     assertNull(dashboard[0].nextGame)
-    assertEquals("11th in Big Ten • 5-7 (2025)", dashboard[0].standingDisplay)
+    assertTrue(dashboard[0].seasonEnded)
+    assertEquals("5-7", dashboard[0].standingDisplay)
   }
 
   @Test
@@ -418,6 +419,73 @@ class SportsRepositoryImplTest {
     val dashboard = repo.fetchDashboard(listOf(spartans))
     assertEquals(1, dashboard.size)
     assertNull(dashboard[0].nextGame)
-    assertEquals("14th in Big Ten • 5-7", dashboard[0].standingDisplay)
+    assertTrue(dashboard[0].seasonEnded)
+    assertEquals("5-7", dashboard[0].standingDisplay)
+  }
+
+  @Test
+  fun `fetchDashboard shows last season record and ended state for offseason schedule with next season events`() = runTest {
+    val offseasonApi =
+      object : EspnApiService {
+        override suspend fun getTeams(sport: String, league: String, limit: Int) = fakeEspnApi.getTeams(sport, league, limit)
+
+        override suspend fun getScoreboard(sport: String, league: String) = EspnScoreboardResponse(events = emptyList())
+
+        override suspend fun getGameSummary(sport: String, league: String, eventId: String) = EspnGameSummaryResponse()
+
+        override suspend fun getTeamDetail(sport: String, league: String, teamId: String) =
+          EspnTeamDetailResponse(team = EspnTeamDetailDto(id = "6", standingSummary = null, record = null, nextEvent = emptyList()))
+
+        override suspend fun getTeamSchedule(sport: String, league: String, teamId: String, season: Int?, seasonType: Int?) =
+          EspnTeamScheduleResponse(
+            season = EspnScheduleSeasonDto(year = 2026, type = 4, name = "Off Season", displayName = "2026"),
+            requestedSeason = EspnScheduleSeasonDto(year = 2027, type = 2, displayName = "2027"),
+            team = EspnScheduleTeamDto(id = "6", recordSummary = "76-86", standingSummary = "4th in AL Central"),
+            events =
+              listOf(
+                EspnEventDto(
+                  id = "401893771",
+                  date = "2027-03-25T17:10Z",
+                  season = EspnScheduleSeasonDto(year = 2027, displayName = "2027"),
+                  competitions =
+                    listOf(
+                      EspnCompetitionDto(
+                        date = "2027-03-25T17:10Z",
+                        status = EspnStatusDto(type = EspnStatusTypeDto(state = "pre", shortDetail = "3/25 - 1:10 PM EDT")),
+                        competitors =
+                          listOf(
+                            EspnCompetitorDto(id = "6", homeAway = "home", team = EspnTeamDto(id = "6", displayName = "Detroit Tigers")),
+                            EspnCompetitorDto(id = "145", homeAway = "away", team = EspnTeamDto(id = "145", displayName = "Chicago White Sox")),
+                          ),
+                      )
+                    ),
+                )
+              ),
+          )
+      }
+
+    val repo = SportsRepositoryImpl(FakeFollowedTeamDao(), offseasonApi, fakeSportsDbApi, testLeagues, Dispatchers.Unconfined)
+    val tigers =
+      FollowedTeam(
+        id = "espn:baseball:mlb:6",
+        source = DataSource.ESPN,
+        externalTeamId = "6",
+        sportSlug = "baseball",
+        leagueSlug = "mlb",
+        sportDisplayName = "Baseball",
+        leagueDisplayName = "MLB",
+        name = "Detroit Tigers",
+        shortName = "Tigers",
+        abbreviation = "DET",
+        primaryColorHex = "#0C2340",
+        alternateColorHex = "#FA4616",
+        logoUrl = null,
+      )
+
+    val dashboard = repo.fetchDashboard(listOf(tigers))
+    assertEquals(1, dashboard.size)
+    assertNull(dashboard[0].nextGame)
+    assertTrue(dashboard[0].seasonEnded)
+    assertEquals("76-86", dashboard[0].standingDisplay)
   }
 }

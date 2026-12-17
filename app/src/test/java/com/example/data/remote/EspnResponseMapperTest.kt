@@ -452,7 +452,7 @@ class EspnResponseMapperTest {
                   "id": "5",
                   "homeAway": "away",
                   "score": { "value": 0.0, "displayValue": "0" },
-                  "team": { "id": "5", "displayName": "Cleveland Guardians", "shortDisplayName": "Guardians" }
+                  "team": { "id": "5", "displayName": "Cleveland Guardians", "shortDisplayName": "Guardians", "logos": [{ "href": "https://a.espncdn.com/i/teamlogos/mlb/500/cle.png", "rel": ["full", "default"] }] }
                 }
               ],
               "broadcasts": [
@@ -474,5 +474,123 @@ class EspnResponseMapperTest {
     val next = EspnResponseMapper.mapNextGame("6", parsed.team!!.nextEvent.orEmpty())
     assertNotNull(next)
     assertEquals("vs Guardians", next!!.matchupDisplay)
+    assertEquals("FanDuel SN DET", next.watchDisplay)
+    assertEquals("https://a.espncdn.com/i/teamlogos/mlb/500/cle.png", next.opponentLogoUrl)
+  }
+
+  @Test
+  fun `mapNextGame extracts opponent logo and watch networks from schedule event`() {
+    val event =
+      EspnEventDto(
+        id = "900",
+        date = "2026-09-12T19:30Z",
+        competitions =
+          listOf(
+            EspnCompetitionDto(
+              date = "2026-09-12T19:30Z",
+              status = EspnStatusDto(type = EspnStatusTypeDto(state = "pre", shortDetail = "9/12 - 3:30 PM EDT")),
+              competitors =
+                listOf(
+                  EspnCompetitorDto(
+                    id = "127",
+                    homeAway = "home",
+                    team = EspnTeamDto(id = "127", displayName = "Michigan State Spartans", shortDisplayName = "Spartans"),
+                  ),
+                  EspnCompetitorDto(
+                    id = "194",
+                    homeAway = "away",
+                    team =
+                      EspnTeamDto(
+                        id = "194",
+                        displayName = "Ohio State Buckeyes",
+                        shortDisplayName = "Ohio State",
+                        logos =
+                          listOf(
+                            EspnLogoDto("https://a.espncdn.com/i/teamlogos/ncaa/500/194.png", listOf("full", "default")),
+                            EspnLogoDto("https://a.espncdn.com/i/teamlogos/ncaa/500-dark/194.png", listOf("full", "dark")),
+                          ),
+                      ),
+                  ),
+                ),
+              broadcasts =
+                listOf(
+                  EspnBroadcastDto(media = EspnBroadcastMediaDto("Fox"), type = EspnBroadcastTypeDto("TV")),
+                  EspnBroadcastDto(media = EspnBroadcastMediaDto("ESPN"), type = EspnBroadcastTypeDto("TV")),
+                  EspnBroadcastDto(media = EspnBroadcastMediaDto("ESPN Radio"), type = EspnBroadcastTypeDto("Radio")),
+                ),
+            )
+          ),
+      )
+
+    val next = EspnResponseMapper.mapNextGame("127", listOf(event))
+    assertNotNull(next)
+    assertEquals("vs Ohio State", next!!.matchupDisplay)
+    assertEquals("https://a.espncdn.com/i/teamlogos/ncaa/500/194.png", next.opponentLogoUrl)
+    assertEquals("Ohio State Buckeyes", next.opponentName)
+    assertEquals("Fox, ESPN", next.watchDisplay)
+  }
+
+  @Test
+  fun `mapScheduleStanding ignores stale current record when past season is requested`() {
+    val pastSeasonSchedule =
+      EspnTeamScheduleResponse(
+        season = EspnScheduleSeasonDto(year = 2026, type = 4, name = "Off Season", displayName = "2026"),
+        requestedSeason = EspnScheduleSeasonDto(year = 2025, type = 2, displayName = "2025"),
+        team = EspnScheduleTeamDto(id = "6", standingSummary = "4th in AL Central", recordSummary = "76-86"),
+        events =
+          listOf(
+            EspnEventDto(
+              id = "g1",
+              competitions =
+                listOf(
+                  EspnCompetitionDto(
+                    status = EspnStatusDto(type = EspnStatusTypeDto(state = "post", completed = true)),
+                    competitors = listOf(EspnCompetitorDto(id = "6", winner = true), EspnCompetitorDto(id = "5", winner = false)),
+                  )
+                ),
+            ),
+            EspnEventDto(
+              id = "g2",
+              competitions =
+                listOf(
+                  EspnCompetitionDto(
+                    status = EspnStatusDto(type = EspnStatusTypeDto(state = "post", completed = true)),
+                    competitors = listOf(EspnCompetitorDto(id = "6", winner = false), EspnCompetitorDto(id = "5", winner = true)),
+                  )
+                ),
+            ),
+          ),
+      )
+
+    assertEquals(
+      "4th in AL Central • 1-1 (2025)",
+      EspnResponseMapper.mapScheduleStanding(pastSeasonSchedule, teamExternalId = "6", includeSeasonSuffix = true),
+    )
+    assertEquals("1-1", EspnResponseMapper.extractScheduleRecord(pastSeasonSchedule, "6", expectedSeasonYear = 2025))
+  }
+
+  @Test
+  fun `detail record falls back to wins and losses stats when summary is missing`() {
+    val detail =
+      EspnTeamDetailDto(
+        standingSummary = "15th in Big Ten",
+        record =
+          EspnTeamRecordDto(
+            items =
+              listOf(
+                EspnRecordItemDto(
+                  type = "total",
+                  description = "Overall Record",
+                  stats =
+                    listOf(
+                      EspnRecordStatDto(name = "wins", value = "4"),
+                      EspnRecordStatDto(name = "losses", value = "8"),
+                      EspnRecordStatDto(name = "ties", value = "0"),
+                    ),
+                )
+              )
+          ),
+      )
+    assertEquals("15th in Big Ten • 4-8", EspnResponseMapper.mapTeamStanding(detail))
   }
 }

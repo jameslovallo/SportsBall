@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.EventBusy
 import androidx.compose.material.icons.rounded.Leaderboard
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -60,6 +59,7 @@ fun IdleTeamCard(
   modifier: Modifier = Modifier,
   standingDisplay: String? = null,
   nextGame: NextGameInfo? = null,
+  seasonEnded: Boolean = false,
 ) {
   val neutralSurface = MaterialTheme.colorScheme.surfaceContainerHighest
   val isDarkTheme = isSystemInDarkTheme()
@@ -181,6 +181,14 @@ fun IdleTeamCard(
           modifier = Modifier.testTag("idle_team_name_${team.id}"),
         )
 
+        val standingText =
+          when {
+            seasonEnded && !standingDisplay.isNullOrBlank() ->
+              stringResource(R.string.label_last_season_record, standingDisplay.orEmpty())
+            !standingDisplay.isNullOrBlank() -> standingDisplay
+            else -> stringResource(R.string.status_no_standing)
+          }
+
         Row(
           verticalAlignment = Alignment.CenterVertically,
           modifier = Modifier.testTag("idle_team_standing_${team.id}"),
@@ -193,7 +201,7 @@ fun IdleTeamCard(
           )
           Spacer(modifier = Modifier.width(6.dp))
           Text(
-            text = standingDisplay ?: stringResource(R.string.status_no_standing),
+            text = standingText,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             color = secondaryTextColor,
@@ -202,34 +210,69 @@ fun IdleTeamCard(
           )
         }
 
-        val nextGameText =
-          if (nextGame != null) {
-            stringResource(
-              R.string.label_next_game,
-              "${nextGame.matchupDisplay} • ${nextGame.dateTimeDisplay}",
+        if (!seasonEnded && nextGame != null) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.testTag("idle_team_next_game_${team.id}"),
+          ) {
+            TeamLogoBadge(
+              logoUrl = nextGame.opponentLogoUrl,
+              teamName = nextGame.opponentName ?: nextGame.matchupDisplay,
+              accentColor = accentColor,
+              size = 36.dp,
             )
-          } else {
-            stringResource(R.string.status_no_next_game)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+              Text(
+                text = nextGame.dateTimeDisplay,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = primaryTextColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+              val watchText =
+                if (!nextGame.watchDisplay.isNullOrBlank()) {
+                  stringResource(R.string.label_watch_on, nextGame.watchDisplay.orEmpty())
+                } else {
+                  stringResource(R.string.status_no_networks)
+                }
+              Text(
+                text = watchText,
+                style = MaterialTheme.typography.bodySmall,
+                color = secondaryTextColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("idle_team_watch_${team.id}"),
+              )
+            }
           }
-
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          modifier = Modifier.testTag("idle_team_next_game_${team.id}"),
-        ) {
-          Icon(
-            imageVector = if (nextGame != null) Icons.Rounded.Schedule else Icons.Rounded.EventBusy,
-            contentDescription = null,
-            tint = secondaryTextColor,
-            modifier = Modifier.size(16.dp),
-          )
-          Spacer(modifier = Modifier.width(6.dp))
-          Text(
-            text = nextGameText,
-            style = MaterialTheme.typography.bodyMedium,
-            color = secondaryTextColor,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-          )
+        } else {
+          val noGameText =
+            if (seasonEnded) {
+              stringResource(R.string.status_no_next_game)
+            } else {
+              stringResource(R.string.status_no_upcoming_game)
+            }
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.testTag("idle_team_next_game_${team.id}"),
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.EventBusy,
+              contentDescription = null,
+              tint = secondaryTextColor,
+              modifier = Modifier.size(16.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+              text = noGameText,
+              style = MaterialTheme.typography.bodyMedium,
+              color = secondaryTextColor,
+              maxLines = 2,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
         }
       }
     }
@@ -258,7 +301,14 @@ private fun IdleTeamCardPreview() {
           logoUrl = null,
         ),
       standingDisplay = "1st in NFC North • 12-2",
-      nextGame = NextGameInfo(matchupDisplay = "@ Bears", dateTimeDisplay = "Sun, Dec 20 • 1:00 PM"),
+      nextGame =
+        NextGameInfo(
+          matchupDisplay = "@ Bears",
+          dateTimeDisplay = "Sun, Dec 20 • 1:00 PM",
+          opponentLogoUrl = null,
+          opponentName = "Chicago Bears",
+          watchDisplay = "Fox Sports",
+        ),
       onLongPress = {},
       modifier = Modifier.padding(16.dp),
     )

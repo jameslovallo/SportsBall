@@ -254,7 +254,8 @@ class SportsBallUiTest {
     composeTestRule.onNodeWithTag("scoring_play_p1").assertIsDisplayed()
     composeTestRule.onNodeWithText("Michigan State Spartans", useUnmergedTree = true).assertIsDisplayed()
     composeTestRule.onNodeWithText("1st in Big Ten • 9-2", useUnmergedTree = true).assertIsDisplayed()
-    composeTestRule.onNodeWithText("Next: @ Ohio State • Sat, Nov 30 • 12:00 PM", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Sat, Nov 30 • 12:00 PM", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Watch on ESPN", useUnmergedTree = true).assertIsDisplayed()
   }
 
   @Test
@@ -284,7 +285,8 @@ class SportsBallUiTest {
     composeTestRule.onNodeWithTag("idle_team_card_espn:football:college-football:127").assertIsDisplayed()
     composeTestRule.onNodeWithText("Michigan State Spartans", useUnmergedTree = true).assertIsDisplayed()
     composeTestRule.onNodeWithText("1st in Big Ten • 9-2", useUnmergedTree = true).assertIsDisplayed()
-    composeTestRule.onNodeWithText("Next: @ Ohio State • Sat, Nov 30 • 12:00 PM", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Sat, Nov 30 • 12:00 PM", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Watch on ESPN", useUnmergedTree = true).assertIsDisplayed()
   }
 
   @Test
@@ -369,8 +371,9 @@ class SportsBallUiTest {
                   TeamDashboardItem(
                     team = tigers,
                     liveGame = null,
-                    standingDisplay = "2nd in AL Central • 86-76 (2025)",
+                    standingDisplay = "86-76",
                     nextGame = null,
+                    seasonEnded = true,
                   )
                 ),
             ),
@@ -387,7 +390,7 @@ class SportsBallUiTest {
 
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithText("Detroit Tigers", useUnmergedTree = true).assertIsDisplayed()
-    composeTestRule.onNodeWithText("2nd in AL Central • 86-76 (2025)", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Last season: 86-76", useUnmergedTree = true).assertIsDisplayed()
     composeTestRule.onNodeWithText("Season has ended", useUnmergedTree = true).assertIsDisplayed()
   }
 
@@ -622,7 +625,7 @@ class SportsBallUiTest {
             spartans,
             liveGame = null,
             standingDisplay = "1st in Big Ten • 9-2",
-            nextGame = NextGameInfo("@ Ohio State", "Sat, Nov 30 • 12:00 PM"),
+            nextGame = NextGameInfo("@ Ohio State", "Sat, Nov 30 • 12:00 PM", watchDisplay = "ESPN"),
           ),
         ),
     ) to liveGame
