@@ -302,8 +302,8 @@ class SportsRepositoryImpl(
                         includeSeasonSuffix = false,
                       )
                     val currentStanding =
-                      detailStanding?.takeIf { !EspnResponseMapper.isZeroPlaceholderStanding(it) }
-                        ?: scheduleStanding
+                      scheduleStanding?.takeIf { !EspnResponseMapper.isZeroPlaceholderStanding(it) }
+                        ?: detailStanding?.takeIf { !EspnResponseMapper.isZeroPlaceholderStanding(it) }
                     val seasonEnded =
                       EspnResponseMapper.isSeasonEnded(
                         schedule = currentSchedule,

@@ -8,20 +8,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.EventBusy
-import androidx.compose.material.icons.rounded.Leaderboard
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -134,7 +132,7 @@ fun IdleTeamCard(
     modifier =
       modifier
         .fillMaxWidth()
-        .heightIn(min = 148.dp)
+        .heightIn(min = 112.dp)
         .semantics { contentDescription = team.name }
         .testTag("idle_team_card_${team.id}"),
   ) {
@@ -142,7 +140,7 @@ fun IdleTeamCard(
       verticalAlignment = Alignment.CenterVertically,
       modifier =
         Modifier.fillMaxWidth()
-          .heightIn(min = 148.dp)
+          .heightIn(min = 112.dp)
           .background(animatedBgColor)
           .combinedClickable(
             onClick = {},
@@ -151,13 +149,13 @@ fun IdleTeamCard(
               onLongPress()
             },
           )
-          .padding(horizontal = 20.dp, vertical = 18.dp),
+          .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
       TeamLogoBadge(
         logoUrl = team.logoUrl,
         teamName = team.name,
         accentColor = accentColor,
-        size = 88.dp,
+        size = 64.dp,
         onProfileResolved = { resolved ->
           if (resolved != null && resolved != logoProfile) {
             logoProfile = resolved
@@ -165,48 +163,78 @@ fun IdleTeamCard(
         },
       )
 
-      Spacer(modifier = Modifier.width(18.dp))
+      Spacer(modifier = Modifier.width(16.dp))
 
       Column(
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier.weight(1f),
       ) {
-        Text(
-          text = team.name,
-          style = MaterialTheme.typography.titleLarge,
-          fontWeight = FontWeight.Bold,
-          color = primaryTextColor,
-          maxLines = 2,
-          overflow = TextOverflow.Ellipsis,
-          modifier = Modifier.testTag("idle_team_name_${team.id}"),
-        )
-
-        val standingText =
+        val standingParts =
+          standingDisplay.orEmpty()
+            .split("•")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        val (standingOnly, recordText) =
           when {
-            seasonEnded && !standingDisplay.isNullOrBlank() ->
-              stringResource(R.string.label_last_season_record, standingDisplay.orEmpty())
-            !standingDisplay.isNullOrBlank() -> standingDisplay
-            else -> stringResource(R.string.status_no_standing)
+            seasonEnded -> {
+              val record = standingDisplay?.trim()?.takeIf { it.isNotBlank() }
+              (if (record != null) stringResource(R.string.label_last_season) else null) to record
+            }
+            standingParts.size >= 2 -> standingParts.dropLast(1).joinToString(" • ") to standingParts.last()
+            else -> {
+              val single = standingParts.firstOrNull()
+              if (single != null && Regex("""^\d+-\d+(?:-\d+)?$""").matches(single)) {
+                null to single
+              } else {
+                single to null
+              }
+            }
           }
+        val standingLine =
+          standingOnly ?: if (recordText == null) stringResource(R.string.status_no_standing) else null
 
         Row(
           verticalAlignment = Alignment.CenterVertically,
-          modifier = Modifier.testTag("idle_team_standing_${team.id}"),
+          modifier = Modifier.fillMaxWidth(),
         ) {
-          Icon(
-            imageVector = Icons.Rounded.Leaderboard,
-            contentDescription = null,
-            tint = secondaryTextColor,
-            modifier = Modifier.size(16.dp),
-          )
-          Spacer(modifier = Modifier.width(6.dp))
           Text(
-            text = standingText,
+            text = team.name,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = primaryTextColor,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).testTag("idle_team_name_${team.id}"),
+          )
+          if (!recordText.isNullOrBlank()) {
+            Spacer(modifier = Modifier.width(8.dp))
+            Box(
+              modifier =
+                Modifier.clip(RoundedCornerShape(50))
+                  .background(primaryTextColor.copy(alpha = 0.12f))
+                  .padding(horizontal = 10.dp, vertical = 4.dp)
+                  .testTag("idle_team_record_${team.id}")
+            ) {
+              Text(
+                text = recordText,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = primaryTextColor,
+                maxLines = 1,
+              )
+            }
+          }
+        }
+
+        if (!standingLine.isNullOrBlank()) {
+          Text(
+            text = standingLine,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             color = secondaryTextColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.testTag("idle_team_standing_${team.id}"),
           )
         }
 
@@ -219,10 +247,10 @@ fun IdleTeamCard(
               logoUrl = nextGame.opponentLogoUrl,
               teamName = nextGame.opponentName ?: nextGame.matchupDisplay,
               accentColor = accentColor,
-              size = 36.dp,
+              size = 28.dp,
             )
             Spacer(modifier = Modifier.width(10.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
               Text(
                 text = nextGame.dateTimeDisplay,
                 style = MaterialTheme.typography.bodyMedium,
@@ -247,32 +275,15 @@ fun IdleTeamCard(
               )
             }
           }
-        } else {
-          val noGameText =
-            if (seasonEnded) {
-              stringResource(R.string.status_no_next_game)
-            } else {
-              stringResource(R.string.status_no_upcoming_game)
-            }
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
+        } else if (!seasonEnded) {
+          Text(
+            text = stringResource(R.string.status_no_upcoming_game),
+            style = MaterialTheme.typography.bodySmall,
+            color = secondaryTextColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.testTag("idle_team_next_game_${team.id}"),
-          ) {
-            Icon(
-              imageVector = Icons.Rounded.EventBusy,
-              contentDescription = null,
-              tint = secondaryTextColor,
-              modifier = Modifier.size(16.dp),
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-              text = noGameText,
-              style = MaterialTheme.typography.bodyMedium,
-              color = secondaryTextColor,
-              maxLines = 2,
-              overflow = TextOverflow.Ellipsis,
-            )
-          }
+          )
         }
       }
     }

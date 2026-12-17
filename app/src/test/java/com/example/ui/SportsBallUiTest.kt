@@ -255,7 +255,8 @@ class SportsBallUiTest {
     composeTestRule.onNodeWithTag("scoring_play_p1").assertIsDisplayed()
     composeTestRule.onNodeWithTag("dashboard_grid").performScrollToIndex(1)
     composeTestRule.onNodeWithText("Michigan State Spartans", useUnmergedTree = true).assertIsDisplayed()
-    composeTestRule.onNodeWithText("1st in Big Ten • 9-2", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("1st in Big Ten", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("9-2", useUnmergedTree = true).assertIsDisplayed()
     composeTestRule.onNodeWithText("Sat, Nov 30 • 12:00 PM", useUnmergedTree = true).assertIsDisplayed()
     composeTestRule.onNodeWithText("Watch on ESPN", useUnmergedTree = true).assertIsDisplayed()
   }
@@ -286,7 +287,8 @@ class SportsBallUiTest {
     composeTestRule.onNodeWithTag("live_game_details_401671789").assertIsDisplayed()
     composeTestRule.onNodeWithTag("idle_team_card_espn:football:college-football:127").assertIsDisplayed()
     composeTestRule.onNodeWithText("Michigan State Spartans", useUnmergedTree = true).assertIsDisplayed()
-    composeTestRule.onNodeWithText("1st in Big Ten • 9-2", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("1st in Big Ten", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("9-2", useUnmergedTree = true).assertIsDisplayed()
     composeTestRule.onNodeWithText("Sat, Nov 30 • 12:00 PM", useUnmergedTree = true).assertIsDisplayed()
     composeTestRule.onNodeWithText("Watch on ESPN", useUnmergedTree = true).assertIsDisplayed()
   }
@@ -392,8 +394,8 @@ class SportsBallUiTest {
 
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithText("Detroit Tigers", useUnmergedTree = true).assertIsDisplayed()
-    composeTestRule.onNodeWithText("Last season: 86-76", useUnmergedTree = true).assertIsDisplayed()
-    composeTestRule.onNodeWithText("Season has ended", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Last season", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("86-76", useUnmergedTree = true).assertIsDisplayed()
   }
 
   @Test
