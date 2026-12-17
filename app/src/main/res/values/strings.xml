@@ -33,6 +33,8 @@
     <string name="label_next_game">Next: %1$s</string>
     <string name="label_last_season_record">Last season: %1$s</string>
     <string name="label_last_season">Last season</string>
+    <string name="heading_live_now">Live now</string>
+    <string name="action_reorder_sport">Reorder %1$s</string>
     <string name="label_watch_on">Watch on %1$s</string>
     <string name="status_no_standing">Standing unavailable</string>
     <string name="status_no_next_game">Season has ended</string>

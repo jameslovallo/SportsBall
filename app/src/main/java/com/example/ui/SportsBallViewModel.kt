@@ -35,6 +35,7 @@ data class SportsBallUiState(
   val searchResults: List<SearchCategoryGroup> = emptyList(),
   val followedTeams: List<FollowedTeam> = emptyList(),
   val dashboardItems: List<TeamDashboardItem> = emptyList(),
+  val sportOrder: List<String> = emptyList(),
   val isLoadingDashboard: Boolean = false,
   val teamPendingRemoval: FollowedTeam? = null,
   val collapsedEventIds: Set<String> = emptySet(),
@@ -46,6 +47,7 @@ data class SportsBallUiState(
 class SportsBallViewModel(
   private val repository: SportsRepository,
   private val notificationCoordinator: NotificationCoordinator = NoOpNotificationCoordinator(),
+  private val sportOrderStore: SportOrderStore = NoOpSportOrderStore,
   private val autoRefreshIntervalMs: Long = 30_000L,
   private val enableAutoRefresh: Boolean = true,
 ) : ViewModel() {
@@ -54,6 +56,7 @@ class SportsBallViewModel(
     MutableStateFlow(
       SportsBallUiState(
         notificationSettings = notificationCoordinator.currentSettings(),
+        sportOrder = sportOrderStore.getSportOrder(),
       )
     )
   val uiState: StateFlow<SportsBallUiState> = _uiState.asStateFlow()
@@ -185,6 +188,33 @@ class SportsBallViewModel(
     viewModelScope.launch { repository.unfollowTeam(team.id) }
   }
 
+  fun moveSport(sport: String, direction: Int) {
+    if (direction == 0) return
+    val availableSports =
+      _uiState.value.dashboardItems
+        .filter { it.liveGame == null }
+        .map { it.team.sportDisplayName }
+        .distinct()
+    if (sport !in availableSports) return
+
+    val storedOrder = _uiState.value.sportOrder
+    val currentOrder =
+      storedOrder.filter { it in availableSports } +
+        availableSports.filterNot { it in storedOrder }.sortedBy { it.lowercase() }
+    val fromIndex = currentOrder.indexOf(sport)
+    if (fromIndex < 0) return
+    val toIndex = (fromIndex + direction).coerceIn(0, currentOrder.lastIndex)
+    if (toIndex == fromIndex) return
+
+    val updated =
+      currentOrder.toMutableList().apply {
+        removeAt(fromIndex)
+        add(toIndex, sport)
+      }
+    _uiState.update { it.copy(sportOrder = updated) }
+    sportOrderStore.saveSportOrder(updated)
+  }
+
   fun toggleLiveGameExpanded(eventId: String) {
     _uiState.update { state ->
       val updated =
@@ -291,12 +321,14 @@ class SportsBallViewModel(
   class Factory(
     private val repository: SportsRepository,
     private val notificationCoordinator: NotificationCoordinator = NoOpNotificationCoordinator(),
+    private val sportOrderStore: SportOrderStore = NoOpSportOrderStore,
   ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
       return SportsBallViewModel(
         repository = repository,
         notificationCoordinator = notificationCoordinator,
+        sportOrderStore = sportOrderStore,
       ) as T
     }
   }

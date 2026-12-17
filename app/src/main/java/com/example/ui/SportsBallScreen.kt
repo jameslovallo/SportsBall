@@ -21,6 +21,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -45,6 +46,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SportsFootball
 import androidx.compose.material3.AlertDialog
@@ -65,9 +67,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -153,6 +161,7 @@ fun SportsBallRoute(
     onDismissRemoveTeam = viewModel::dismissRemoveTeamDialog,
     onConfirmRemoveTeam = viewModel::confirmRemoveTeam,
     onToggleLiveGameExpanded = viewModel::toggleLiveGameExpanded,
+    onMoveSport = viewModel::moveSport,
     onOpenNotifications = viewModel::openNotificationSheet,
     onDismissNotifications = viewModel::dismissNotificationSheet,
     onRequestNotificationPermission = requestPermissionIfNeeded,
@@ -219,6 +228,7 @@ fun SportsBallScreen(
   onDismissRemoveTeam: () -> Unit,
   onConfirmRemoveTeam: () -> Unit,
   onToggleLiveGameExpanded: (String) -> Unit = {},
+  onMoveSport: (String, Int) -> Unit = { _, _ -> },
   hasNotificationPermission: Boolean = true,
   showPromotedSettingsPrompt: Boolean = false,
   onOpenNotifications: () -> Unit = {},
@@ -269,6 +279,7 @@ fun SportsBallScreen(
       } else {
         DashboardContent(
           items = uiState.dashboardItems,
+          sportOrder = uiState.sportOrder,
           collapsedEventIds = uiState.collapsedEventIds,
           notificationSettings = uiState.notificationSettings,
           isLoading = uiState.isLoadingDashboard,
@@ -276,6 +287,7 @@ fun SportsBallScreen(
           onRequestRemoveTeam = onRequestRemoveTeam,
           onToggleLiveGameExpanded = onToggleLiveGameExpanded,
           onToggleLiveGamePinned = onToggleLiveGamePinned,
+          onMoveSport = onMoveSport,
         )
       }
     }
@@ -332,6 +344,7 @@ fun SportsBallScreen(
 @Composable
 private fun DashboardContent(
   items: List<TeamDashboardItem>,
+  sportOrder: List<String>,
   collapsedEventIds: Set<String>,
   notificationSettings: NotificationSettingsState,
   isLoading: Boolean,
@@ -339,6 +352,7 @@ private fun DashboardContent(
   onRequestRemoveTeam: (FollowedTeam) -> Unit,
   onToggleLiveGameExpanded: (String) -> Unit,
   onToggleLiveGamePinned: (String) -> Unit,
+  onMoveSport: (String, Int) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -372,6 +386,22 @@ private fun DashboardContent(
             else -> 3
           }
 
+        val liveItems = items.filter { it.liveGame != null }.sortedBy { it.team.addedAtMillis }
+        val idleBySport =
+          items.filter { it.liveGame == null }.groupBy { it.team.sportDisplayName }
+        val allSports = idleBySport.keys
+        val orderedSports =
+          sportOrder.filter { it in allSports } +
+            allSports.filterNot { it in sportOrder }.sortedBy { it.lowercase() }
+        val idleGroupsBySport =
+          orderedSports.map { sport ->
+            sport to
+              idleBySport.getValue(sport).sortedWith(
+                compareBy<TeamDashboardItem> { it.seasonEnded }
+                  .thenBy { it.team.name.lowercase() }
+              )
+          }
+
         LazyVerticalGrid(
           columns = GridCells.Fixed(columns),
           contentPadding =
@@ -380,54 +410,186 @@ private fun DashboardContent(
           verticalArrangement = Arrangement.spacedBy(16.dp),
           modifier = Modifier.fillMaxSize().testTag("dashboard_grid"),
         ) {
-          items(
-            items = items,
-            key = { item -> item.liveGame?.let { "live_${it.eventId}" } ?: "idle_${item.team.id}" },
-            span = { item ->
-              if (item.liveGame != null && item.liveGame.eventId !in collapsedEventIds) {
-                GridItemSpan(maxLineSpan)
-              } else {
-                GridItemSpan(1)
-              }
-            },
-          ) { item ->
-            val placementAnim =
-              Modifier.animateItem(
-                placementSpec =
-                  spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                  )
+          if (liveItems.isNotEmpty()) {
+            item(key = "heading_live_now", span = { GridItemSpan(maxLineSpan) }) {
+              DashboardSectionHeader(
+                title = stringResource(R.string.heading_live_now),
+                modifier = Modifier.testTag("dashboard_heading_live"),
               )
-            val liveGame = item.liveGame
-            if (liveGame != null) {
-              val isLiveActivityActive =
-                (liveGame.eventId in notificationSettings.pinnedEventIds) ||
-                  (notificationSettings.liveActivityEnabled &&
-                    liveGame.eventId !in notificationSettings.dismissedEventIds)
-              LiveGameSection(
-                game = liveGame,
+            }
+            items(
+              items = liveItems,
+              key = { item -> "live_${item.liveGame!!.eventId}" },
+              span = { item ->
+                if (item.liveGame!!.eventId !in collapsedEventIds) {
+                  GridItemSpan(maxLineSpan)
+                } else {
+                  GridItemSpan(1)
+                }
+              },
+            ) { item ->
+              DashboardGridItem(
+                item = item,
                 isWideScreen = isWideScreen,
-                isExpanded = liveGame.eventId !in collapsedEventIds,
-                isLiveActivityActive = isLiveActivityActive,
-                onToggleExpanded = { onToggleLiveGameExpanded(liveGame.eventId) },
-                onToggleLiveActivity = { onToggleLiveGamePinned(liveGame.eventId) },
-                modifier = placementAnim,
+                collapsedEventIds = collapsedEventIds,
+                notificationSettings = notificationSettings,
+                onRequestRemoveTeam = onRequestRemoveTeam,
+                onToggleLiveGameExpanded = onToggleLiveGameExpanded,
+                onToggleLiveGamePinned = onToggleLiveGamePinned,
               )
-            } else {
-              IdleTeamCard(
-                team = item.team,
-                standingDisplay = item.standingDisplay,
-                nextGame = item.nextGame,
-                seasonEnded = item.seasonEnded,
-                onLongPress = { onRequestRemoveTeam(item.team) },
-                modifier = placementAnim,
+            }
+          }
+
+          idleGroupsBySport.forEach { (sport, sportItems) ->
+            item(key = "heading_sport_$sport", span = { GridItemSpan(maxLineSpan) }) {
+              DashboardSportHeader(
+                title = sport,
+                onMoveSport = onMoveSport,
+                modifier = Modifier.testTag("dashboard_heading_sport_$sport"),
+              )
+            }
+            items(
+              items = sportItems,
+              key = { item -> "idle_${item.team.id}" },
+              span = { GridItemSpan(1) },
+            ) { item ->
+              DashboardGridItem(
+                item = item,
+                isWideScreen = isWideScreen,
+                collapsedEventIds = collapsedEventIds,
+                notificationSettings = notificationSettings,
+                onRequestRemoveTeam = onRequestRemoveTeam,
+                onToggleLiveGameExpanded = onToggleLiveGameExpanded,
+                onToggleLiveGamePinned = onToggleLiveGamePinned,
               )
             }
           }
         }
       }
     }
+  }
+}
+
+@Composable
+private fun DashboardSectionHeader(title: String, modifier: Modifier = Modifier) {
+  Text(
+    text = title,
+    style = MaterialTheme.typography.titleMedium,
+    fontWeight = FontWeight.Bold,
+    color = MaterialTheme.colorScheme.onBackground,
+    modifier = modifier,
+  )
+}
+
+@Composable
+private fun DashboardSportHeader(
+  title: String,
+  onMoveSport: (String, Int) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Row(
+    verticalAlignment = Alignment.CenterVertically,
+    modifier = modifier.fillMaxWidth(),
+  ) {
+    Text(
+      text = title,
+      style = MaterialTheme.typography.titleMedium,
+      fontWeight = FontWeight.Bold,
+      color = MaterialTheme.colorScheme.onBackground,
+      modifier = Modifier.weight(1f),
+    )
+    SportDragHandle(sport = title, onMoveSport = onMoveSport)
+  }
+}
+
+@Composable
+private fun SportDragHandle(
+  sport: String,
+  onMoveSport: (String, Int) -> Unit,
+) {
+  val haptics = LocalHapticFeedback.current
+  val thresholdPx = with(LocalDensity.current) { 56.dp.toPx() }
+  val reorderDescription = stringResource(R.string.action_reorder_sport, sport)
+  Box(
+    contentAlignment = Alignment.Center,
+    modifier =
+      Modifier.size(48.dp)
+        .semantics { contentDescription = reorderDescription }
+        .testTag("sport_drag_handle_$sport")
+        .pointerInput(sport) {
+          var accumulatedY = 0f
+          detectDragGestures(
+            onDragStart = { accumulatedY = 0f },
+            onDrag = { change, dragAmount ->
+              change.consume()
+              accumulatedY += dragAmount.y
+              while (accumulatedY >= thresholdPx) {
+                accumulatedY -= thresholdPx
+                onMoveSport(sport, 1)
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+              }
+              while (accumulatedY <= -thresholdPx) {
+                accumulatedY += thresholdPx
+                onMoveSport(sport, -1)
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+              }
+            },
+            onDragEnd = { accumulatedY = 0f },
+            onDragCancel = { accumulatedY = 0f },
+          )
+        }
+  ) {
+    Icon(
+      imageVector = Icons.Rounded.DragHandle,
+      contentDescription = null,
+      tint = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.size(24.dp),
+    )
+  }
+}
+
+@Composable
+private fun DashboardGridItem(
+  item: TeamDashboardItem,
+  isWideScreen: Boolean,
+  collapsedEventIds: Set<String>,
+  notificationSettings: NotificationSettingsState,
+  onRequestRemoveTeam: (FollowedTeam) -> Unit,
+  onToggleLiveGameExpanded: (String) -> Unit,
+  onToggleLiveGamePinned: (String) -> Unit,
+) {
+  val placementAnim =
+    Modifier.animateItem(
+      placementSpec =
+        spring(
+          dampingRatio = Spring.DampingRatioLowBouncy,
+          stiffness = Spring.StiffnessMediumLow,
+        )
+    )
+  val liveGame = item.liveGame
+  if (liveGame != null) {
+    val isLiveActivityActive =
+      (liveGame.eventId in notificationSettings.pinnedEventIds) ||
+        (notificationSettings.liveActivityEnabled &&
+          liveGame.eventId !in notificationSettings.dismissedEventIds)
+    LiveGameSection(
+      game = liveGame,
+      isWideScreen = isWideScreen,
+      isExpanded = liveGame.eventId !in collapsedEventIds,
+      isLiveActivityActive = isLiveActivityActive,
+      onToggleExpanded = { onToggleLiveGameExpanded(liveGame.eventId) },
+      onToggleLiveActivity = { onToggleLiveGamePinned(liveGame.eventId) },
+      modifier = placementAnim,
+    )
+  } else {
+    IdleTeamCard(
+      team = item.team,
+      standingDisplay = item.standingDisplay,
+      nextGame = item.nextGame,
+      seasonEnded = item.seasonEnded,
+      onLongPress = { onRequestRemoveTeam(item.team) },
+      modifier = placementAnim,
+    )
   }
 }
 

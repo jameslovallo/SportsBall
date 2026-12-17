@@ -14,6 +14,7 @@ import com.example.notifications.ScoreChangeDetector
 import com.example.notifications.SharedPreferencesNotificationStore
 import com.example.notifications.SharedPreferencesScoreSnapshotStore
 import com.example.notifications.SportsNotificationManager
+import com.example.ui.SharedPreferencesSportOrderStore
 import com.example.ui.SportsBallRoute
 import com.example.ui.SportsBallViewModel
 import com.example.ui.theme.SportsBallTheme
@@ -50,6 +51,7 @@ class MainActivity : ComponentActivity() {
               SportsBallViewModel.Factory(
                 repository = repository,
                 notificationCoordinator = notificationManager,
+                sportOrderStore = SharedPreferencesSportOrderStore(applicationContext),
               )
           )
         SportsBallRoute(viewModel = viewModel)
