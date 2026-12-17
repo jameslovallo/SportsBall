@@ -9,6 +9,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
@@ -252,6 +253,7 @@ class SportsBallUiTest {
     composeTestRule.onNodeWithTag("open_service_action_CBS").assertIsDisplayed()
     composeTestRule.onNodeWithText("Key plays").assertIsDisplayed()
     composeTestRule.onNodeWithTag("scoring_play_p1").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("dashboard_grid").performScrollToIndex(1)
     composeTestRule.onNodeWithText("Michigan State Spartans", useUnmergedTree = true).assertIsDisplayed()
     composeTestRule.onNodeWithText("1st in Big Ten • 9-2", useUnmergedTree = true).assertIsDisplayed()
     composeTestRule.onNodeWithText("Sat, Nov 30 • 12:00 PM", useUnmergedTree = true).assertIsDisplayed()
