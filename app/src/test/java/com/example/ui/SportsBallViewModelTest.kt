@@ -9,6 +9,8 @@ import com.example.domain.model.SearchCategoryGroup
 import com.example.domain.model.SearchLeagueGroup
 import com.example.domain.model.TeamDashboardItem
 import com.example.domain.model.TeamSearchResult
+import com.example.notifications.NoOpNotificationCoordinator
+import com.example.notifications.NotificationCoordinator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -163,6 +165,46 @@ class SportsBallViewModelTest {
     assertFalse(vm.uiState.value.isSearchActive)
     assertEquals("", vm.uiState.value.searchQuery)
     assertTrue(vm.uiState.value.searchResults.isEmpty())
+  }
+
+  @Test
+  fun `refresh still updates dashboard when notification sync fails`() = runTest {
+    val repo = FakeSportsRepository().apply { liveTeamIds = setOf("espn:football:nfl:8") }
+    val failingCoordinator =
+      object : NotificationCoordinator by NoOpNotificationCoordinator() {
+        override suspend fun onDashboardUpdated(liveGames: List<LiveGame>) {
+          throw IllegalStateException("Notification sync failed")
+        }
+      }
+    val vm =
+      SportsBallViewModel(
+        repo,
+        notificationCoordinator = failingCoordinator,
+        enableAutoRefresh = false,
+      )
+    vm.onToggleTeamFollow(
+      TeamSearchResult(
+        id = "espn:football:nfl:8",
+        source = DataSource.ESPN,
+        externalTeamId = "8",
+        sportSlug = "football",
+        leagueSlug = "nfl",
+        sportDisplayName = "American Football",
+        leagueDisplayName = "NFL",
+        name = "Detroit Lions",
+        shortName = "Lions",
+        abbreviation = "DET",
+        primaryColorHex = "#0076B6",
+        alternateColorHex = null,
+        logoUrl = null,
+      )
+    )
+    advanceUntilIdle()
+
+    val item = vm.uiState.value.dashboardItems.single()
+    assertEquals("Detroit Lions", item.team.name)
+    assertTrue(item.isLive)
+    assertFalse(vm.uiState.value.isLoadingDashboard)
   }
 
   @Test

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.repository.SportsRepository
 import com.example.domain.model.FollowedTeam
+import com.example.domain.model.LiveGame
 import com.example.domain.model.SearchCategoryGroup
 import com.example.domain.model.TeamDashboardItem
 import com.example.domain.model.TeamSearchResult
@@ -13,6 +14,7 @@ import com.example.notifications.LiveActivityStyle
 import com.example.notifications.NoOpNotificationCoordinator
 import com.example.notifications.NotificationCoordinator
 import com.example.notifications.NotificationSettingsState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
@@ -285,7 +287,7 @@ class SportsBallViewModel(
   private fun syncNotificationsNow() {
     viewModelScope.launch {
       val liveGames = _uiState.value.dashboardItems.mapNotNull { it.liveGame }
-      notificationCoordinator.onDashboardUpdated(liveGames)
+      notifyDashboardUpdated(liveGames)
       _uiState.update { it.copy(notificationSettings = notificationCoordinator.currentSettings()) }
     }
   }
@@ -293,25 +295,37 @@ class SportsBallViewModel(
   private suspend fun refreshDashboard(teams: List<FollowedTeam>) {
     if (teams.isEmpty()) {
       _uiState.update { it.copy(isLoadingDashboard = false, dashboardItems = emptyList()) }
-      notificationCoordinator.onDashboardUpdated(emptyList())
+      notifyDashboardUpdated(emptyList())
       return
     }
     _uiState.update { it.copy(isLoadingDashboard = true) }
     val refreshed =
       try {
         repository.fetchDashboard(teams)
+      } catch (ce: CancellationException) {
+        throw ce
       } catch (_: Exception) {
         teams.map { TeamDashboardItem(team = it, liveGame = null) }
       }
     val sorted = sortDashboardItems(refreshed)
     val liveGames = sorted.mapNotNull { it.liveGame }
-    notificationCoordinator.onDashboardUpdated(liveGames)
+    notifyDashboardUpdated(liveGames)
     _uiState.update {
       it.copy(
         isLoadingDashboard = false,
         dashboardItems = sorted,
         notificationSettings = notificationCoordinator.currentSettings(),
       )
+    }
+  }
+
+  private suspend fun notifyDashboardUpdated(liveGames: List<LiveGame>) {
+    try {
+      notificationCoordinator.onDashboardUpdated(liveGames)
+    } catch (ce: CancellationException) {
+      throw ce
+    } catch (_: Exception) {
+      // Notification failures must not stop the dashboard from refreshing.
     }
   }
 

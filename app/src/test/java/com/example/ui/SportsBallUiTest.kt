@@ -560,6 +560,39 @@ class SportsBallUiTest {
     assertEquals("401671789", toggledEventId)
   }
 
+  @Test
+  @Config(sdk = [36], qualifiers = "w390dp-h844dp")
+  fun `live game with non-finite win probability still renders`() {
+    val (state, game) = createLiveAndIdleState()
+    val brokenGame = game.copy(awayWinProbability = Float.NaN, homeWinProbability = Float.NaN)
+    val brokenState =
+      state.copy(
+        dashboardItems =
+          state.dashboardItems.map { item ->
+            if (item.liveGame != null) item.copy(liveGame = brokenGame) else item
+          }
+      )
+
+    composeTestRule.setContent {
+      SportsBallTheme(dynamicColor = false) {
+        SportsBallScreen(
+          uiState = brokenState,
+          onOpenSearch = {},
+          onCloseSearch = {},
+          onSearchQueryChange = {},
+          onToggleTeamFollow = {},
+          onRequestRemoveTeam = {},
+          onDismissRemoveTeam = {},
+          onConfirmRemoveTeam = {},
+        )
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("live_game_card_401671789").assertIsDisplayed()
+    composeTestRule.onNodeWithText("DET 50%", useUnmergedTree = true).assertIsDisplayed()
+  }
+
   private fun createLiveAndIdleState(): Pair<SportsBallUiState, LiveGame> {
     val lions =
       FollowedTeam(

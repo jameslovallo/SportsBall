@@ -192,15 +192,19 @@ object EspnResponseMapper {
     awayScore: Int,
     homeScore: Int,
   ): Pair<Float, Float> {
-    val latestWp = summary?.winprobability?.lastOrNull { it.homeWinPercentage != null }
+    val latestWp = summary?.winprobability?.lastOrNull {
+      it.homeWinPercentage?.isFinite() == true
+    }
     if (latestWp != null) {
       val home = latestWp.homeWinPercentage!!.toFloat().coerceIn(0.01f, 0.99f)
-      val tie = (latestWp.tiePercentage ?: 0.0).toFloat().coerceIn(0f, 0.5f)
+      val tieRaw = latestWp.tiePercentage?.takeIf { it.isFinite() } ?: 0.0
+      val tie = tieRaw.toFloat().coerceIn(0f, 0.5f)
       val adjustedHome = (home + tie * 0.5f).coerceIn(0.02f, 0.98f)
       return (1f - adjustedHome) to adjustedHome
     }
 
-    val predictorHome = summary?.predictor?.homeTeam?.gameProjection?.toFloatOrNull()
+    val predictorHome =
+      summary?.predictor?.homeTeam?.gameProjection?.toFloatOrNull()?.takeIf { it.isFinite() }
     if (predictorHome != null) {
       val home = (predictorHome / 100f).coerceIn(0.02f, 0.98f)
       return (1f - home) to home

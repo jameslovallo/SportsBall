@@ -234,6 +234,39 @@ class EspnResponseMapperTest {
   }
 
   @Test
+  fun `computeWinProbabilities falls back to score when predictor is non-finite`() {
+    val summary =
+      EspnGameSummaryResponse(
+        predictor = EspnPredictorDto(homeTeam = EspnPredictorTeamDto(gameProjection = "NaN"))
+      )
+
+    val (away, home) =
+      EspnResponseMapper.computeWinProbabilities(summary, awayScore = 7, homeScore = 0)
+
+    assertTrue(away.isFinite())
+    assertTrue(home.isFinite())
+    assertTrue(away > home)
+  }
+
+  @Test
+  fun `computeWinProbabilities skips non-finite win probability entries`() {
+    val summary =
+      EspnGameSummaryResponse(
+        winprobability =
+          listOf(
+            EspnWinProbabilityDto(homeWinPercentage = 0.6),
+            EspnWinProbabilityDto(homeWinPercentage = Double.NaN),
+          )
+      )
+
+    val (away, home) =
+      EspnResponseMapper.computeWinProbabilities(summary, awayScore = 0, homeScore = 0)
+
+    assertEquals(0.4f, away, 0.001f)
+    assertEquals(0.6f, home, 0.001f)
+  }
+
+  @Test
   fun `normalizeHex rejects invalid strings and formats valid hex`() {
     assertEquals("#18453B", EspnResponseMapper.normalizeHex("18453b"))
     assertEquals("#0076B6", EspnResponseMapper.normalizeHex("#0076b6"))

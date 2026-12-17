@@ -357,7 +357,7 @@ class SportsNotificationManager(
         trackColor = baseSurface,
       )
 
-    val awayPct = (game.awayWinProbability.coerceIn(0.02f, 0.98f) * 100f).roundToInt().coerceIn(1, 99)
+    val awayPct = (normalizedAwayProbability(game.awayWinProbability) * 100f).roundToInt().coerceIn(1, 99)
     val homePct = (100 - awayPct).coerceIn(1, 99)
 
     val collapsedViews =
@@ -448,7 +448,7 @@ class SportsNotificationManager(
         Configuration.UI_MODE_NIGHT_YES
     val awayColor = resolveColorInt(game.awayTeam.primaryColorHex, isDark = isNight)
     val homeColor = resolveColorInt(game.homeTeam.primaryColorHex, isDark = isNight)
-    val awayPct = (game.awayWinProbability.coerceIn(0.02f, 0.98f) * 100f).roundToInt().coerceIn(1, 99)
+    val awayPct = (normalizedAwayProbability(game.awayWinProbability) * 100f).roundToInt().coerceIn(1, 99)
     val homePct = (100 - awayPct).coerceIn(1, 99)
 
     val title = "${game.awayTeam.abbreviation} ${game.awayTeam.score} - ${game.homeTeam.score} ${game.homeTeam.abbreviation}"
@@ -570,6 +570,9 @@ class SportsNotificationManager(
     NotificationManagerCompat.from(appContext).notify(notifId, notification)
     return true
   }
+
+  private fun normalizedAwayProbability(raw: Float): Float =
+    if (raw.isFinite()) raw.coerceIn(0.02f, 0.98f) else 0.5f
 
   private fun boldIfLeading(text: String, isLeading: Boolean): CharSequence {
     val spannable = SpannableString(text)

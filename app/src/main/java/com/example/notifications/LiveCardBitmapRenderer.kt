@@ -148,7 +148,8 @@ object LiveCardBitmapRenderer {
     canvas.clipPath(clipPath)
     canvas.drawColor(trackColor)
 
-    val clamped = awayProbability.coerceIn(0.02f, 0.98f)
+    val clamped =
+      if (awayProbability.isFinite()) awayProbability.coerceIn(0.02f, 0.98f) else 0.5f
     val gap = (h * 0.4f).coerceAtLeast(2f)
     val splitX = (w - gap) * clamped
 

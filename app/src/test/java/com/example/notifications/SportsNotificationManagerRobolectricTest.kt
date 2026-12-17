@@ -70,11 +70,13 @@ class SportsNotificationManagerRobolectricTest {
     val div = LiveCardBitmapRenderer.renderDiagonalDividerBitmap(80, 120, 0xFFB9C1BC.toInt())
     val prob = LiveCardBitmapRenderer.renderWinProbabilityBitmap(300, 12, 0.72f, 0xFF0076B6.toInt(), 0xFF0B162A.toInt(), 0xFF303633.toInt())
     val badge = LiveCardBitmapRenderer.renderFallbackBadgeBitmap(96, 0xFF0076B6.toInt(), "DET")
+    val nanProb = LiveCardBitmapRenderer.renderWinProbabilityBitmap(300, 12, Float.NaN, 0xFF0076B6.toInt(), 0xFF0B162A.toInt(), 0xFF303633.toInt())
 
     assertEquals(320, bg.width)
     assertEquals(160, bg.height)
     assertEquals(80, div.width)
     assertEquals(300, prob.width)
+    assertEquals(300, nanProb.width)
     assertEquals(96, badge.width)
   }
 
@@ -101,6 +103,28 @@ class SportsNotificationManagerRobolectricTest {
       assertTrue(allNotifs.size >= 2)
       val scoreAlertNotif = allNotifs.first { (it.flags and Notification.FLAG_ONGOING_EVENT) == 0 }
       assertTrue(scoreAlertNotif.extras.getString(Notification.EXTRA_TITLE)?.contains("Lions scores!") == true)
+    }
+
+  @Test
+  fun `non-finite win probability still posts full card and promoted notifications`() =
+    kotlinx.coroutines.test.runTest {
+      val sysNm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      val shadowNm = shadowOf(sysNm)
+      val brokenGame =
+        sampleLiveGame().copy(
+          awayWinProbability = Float.NaN,
+          homeWinProbability = Float.NaN,
+        )
+
+      manager.onDashboardUpdated(listOf(brokenGame))
+      val liveNotifId = LiveActivityActionReceiver.liveNotificationId("401671789")
+      assertNotNull(shadowNm.getNotification(liveNotifId))
+
+      prefsStore.setLiveActivityStyle(LiveActivityStyle.PROMOTED_LIVE_UPDATE)
+      manager.onDashboardUpdated(listOf(brokenGame))
+      val promoted = shadowNm.getNotification(liveNotifId)
+      assertNotNull(promoted)
+      assertEquals("DET 24-17", promoted.shortCriticalText)
     }
 
   @Test

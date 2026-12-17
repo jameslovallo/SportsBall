@@ -67,9 +67,11 @@ fun LiveGameCard(
     )
   val separatorColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
 
+  val targetAwayProbability =
+    game.awayWinProbability.takeIf { it.isFinite() }?.coerceIn(0.02f, 0.98f) ?: 0.5f
   val animatedAwayProb by
     animateFloatAsState(
-      targetValue = game.awayWinProbability.coerceIn(0.02f, 0.98f),
+      targetValue = targetAwayProbability,
       animationSpec = tween(durationMillis = 450),
       label = "away_win_prob",
     )
@@ -230,7 +232,9 @@ private fun WinProbabilityBar(
   homeColor: Color,
   modifier: Modifier = Modifier,
 ) {
-  val awayPct = (awayProbability * 100f).roundToInt().coerceIn(1, 99)
+  val safeAwayProbability =
+    awayProbability.takeIf { it.isFinite() }?.coerceIn(0.02f, 0.98f) ?: 0.5f
+  val awayPct = (safeAwayProbability * 100f).roundToInt().coerceIn(1, 99)
   val homePct = (100 - awayPct).coerceIn(1, 99)
 
   Column(modifier = modifier) {
@@ -265,14 +269,14 @@ private fun WinProbabilityBar(
     ) {
       Box(
         modifier =
-          Modifier.weight(awayProbability)
+          Modifier.weight(safeAwayProbability)
             .fillMaxHeight()
             .background(awayColor),
       )
       Spacer(modifier = Modifier.width(2.dp))
       Box(
         modifier =
-          Modifier.weight((1f - awayProbability).coerceAtLeast(0.02f))
+          Modifier.weight((1f - safeAwayProbability).coerceAtLeast(0.02f))
             .fillMaxHeight()
             .background(homeColor),
       )
