@@ -174,7 +174,7 @@ fun IdleTeamCard(
             logoUrl = nextGame?.opponentLogoUrl,
             teamName = nextGame?.opponentName ?: nextGame?.matchupDisplay ?: team.name,
             accentColor = accentColor,
-            size = 64.dp,
+            size = 28.dp,
           )
         }
       }
