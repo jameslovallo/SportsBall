@@ -35,7 +35,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -164,7 +163,7 @@ fun LiveGameCard(
             modifier = Modifier.weight(1f),
           )
 
-          // Center VS text + game clock right below it, without containers
+          // Center VS text without containers
           Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -176,16 +175,6 @@ fun LiveGameCard(
               fontWeight = FontWeight.ExtraBold,
               color = MaterialTheme.colorScheme.onSurface,
               modifier = Modifier.testTag("vs_label"),
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-              text = game.clockDisplay,
-              style = MaterialTheme.typography.labelMedium,
-              fontWeight = FontWeight.SemiBold,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              textAlign = TextAlign.Center,
-              maxLines = 1,
-              modifier = Modifier.testTag("game_clock_${game.eventId}"),
             )
           }
 
@@ -209,6 +198,8 @@ fun LiveGameCard(
         awayProbability = animatedAwayProb,
         awayColor = awayColor,
         homeColor = homeColor,
+        clockDisplay = game.clockDisplay,
+        clockTestTag = "game_clock_${game.eventId}",
         modifier = Modifier.fillMaxWidth().testTag("win_probability_bar_${game.eventId}"),
       )
     }
@@ -259,6 +250,8 @@ private fun WinProbabilityBar(
   awayProbability: Float,
   awayColor: Color,
   homeColor: Color,
+  clockDisplay: String,
+  clockTestTag: String,
   modifier: Modifier = Modifier,
 ) {
   val safeAwayProbability =
@@ -278,9 +271,11 @@ private fun WinProbabilityBar(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       Text(
-        text = stringResource(R.string.label_win_probability),
+        text = clockDisplay,
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        modifier = Modifier.testTag(clockTestTag),
       )
       Text(
         text = "$homePct% $homeAbbreviation",

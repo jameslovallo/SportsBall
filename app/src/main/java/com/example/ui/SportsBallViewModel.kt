@@ -40,7 +40,7 @@ data class SportsBallUiState(
   val sportOrder: List<String> = emptyList(),
   val isLoadingDashboard: Boolean = false,
   val teamPendingRemoval: FollowedTeam? = null,
-  val collapsedEventIds: Set<String> = emptySet(),
+  val expandedEventIds: Set<String> = emptySet(),
   val notificationSettings: NotificationSettingsState = NotificationSettingsState(),
   val showNotificationSheet: Boolean = false,
 )
@@ -220,12 +220,12 @@ class SportsBallViewModel(
   fun toggleLiveGameExpanded(eventId: String) {
     _uiState.update { state ->
       val updated =
-        if (eventId in state.collapsedEventIds) {
-          state.collapsedEventIds - eventId
+        if (eventId in state.expandedEventIds) {
+          state.expandedEventIds - eventId
         } else {
-          state.collapsedEventIds + eventId
+          state.expandedEventIds + eventId
         }
-      state.copy(collapsedEventIds = updated)
+      state.copy(expandedEventIds = updated)
     }
   }
 

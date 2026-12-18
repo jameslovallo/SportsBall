@@ -281,7 +281,7 @@ fun SportsBallScreen(
         DashboardContent(
           items = uiState.dashboardItems,
           sportOrder = uiState.sportOrder,
-          collapsedEventIds = uiState.collapsedEventIds,
+          expandedEventIds = uiState.expandedEventIds,
           notificationSettings = uiState.notificationSettings,
           isLoading = uiState.isLoadingDashboard,
           onFindTeam = onOpenSearch,
@@ -346,7 +346,7 @@ fun SportsBallScreen(
 private fun DashboardContent(
   items: List<TeamDashboardItem>,
   sportOrder: List<String>,
-  collapsedEventIds: Set<String>,
+  expandedEventIds: Set<String>,
   notificationSettings: NotificationSettingsState,
   isLoading: Boolean,
   onFindTeam: () -> Unit,
@@ -422,7 +422,7 @@ private fun DashboardContent(
               items = liveItems,
               key = { item -> "live_${item.liveGame!!.eventId}" },
               span = { item ->
-                if (item.liveGame!!.eventId !in collapsedEventIds) {
+                if (item.liveGame!!.eventId in expandedEventIds) {
                   GridItemSpan(maxLineSpan)
                 } else {
                   GridItemSpan(1)
@@ -432,7 +432,7 @@ private fun DashboardContent(
               DashboardGridItem(
                 item = item,
                 isWideScreen = isWideScreen,
-                collapsedEventIds = collapsedEventIds,
+                expandedEventIds = expandedEventIds,
                 notificationSettings = notificationSettings,
                 onRequestRemoveTeam = onRequestRemoveTeam,
                 onToggleLiveGameExpanded = onToggleLiveGameExpanded,
@@ -457,7 +457,7 @@ private fun DashboardContent(
               DashboardGridItem(
                 item = item,
                 isWideScreen = isWideScreen,
-                collapsedEventIds = collapsedEventIds,
+                expandedEventIds = expandedEventIds,
                 notificationSettings = notificationSettings,
                 onRequestRemoveTeam = onRequestRemoveTeam,
                 onToggleLiveGameExpanded = onToggleLiveGameExpanded,
@@ -553,7 +553,7 @@ private fun SportDragHandle(
 private fun LazyGridItemScope.DashboardGridItem(
   item: TeamDashboardItem,
   isWideScreen: Boolean,
-  collapsedEventIds: Set<String>,
+  expandedEventIds: Set<String>,
   notificationSettings: NotificationSettingsState,
   onRequestRemoveTeam: (FollowedTeam) -> Unit,
   onToggleLiveGameExpanded: (String) -> Unit,
@@ -576,7 +576,7 @@ private fun LazyGridItemScope.DashboardGridItem(
     LiveGameSection(
       game = liveGame,
       isWideScreen = isWideScreen,
-      isExpanded = liveGame.eventId !in collapsedEventIds,
+      isExpanded = liveGame.eventId in expandedEventIds,
       isLiveActivityActive = isLiveActivityActive,
       onToggleExpanded = { onToggleLiveGameExpanded(liveGame.eventId) },
       onToggleLiveActivity = { onToggleLiveGamePinned(liveGame.eventId) },

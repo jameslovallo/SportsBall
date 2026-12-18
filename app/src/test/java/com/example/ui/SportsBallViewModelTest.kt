@@ -243,16 +243,16 @@ class SportsBallViewModelTest {
   }
 
   @Test
-  fun `toggleLiveGameExpanded collapses and re-expands live event ids`() = runTest {
+  fun `toggleLiveGameExpanded expands and collapses live event ids`() = runTest {
     val repo = FakeSportsRepository()
     val vm = SportsBallViewModel(repo, enableAutoRefresh = false)
     advanceUntilIdle()
 
-    assertFalse("401671789" in vm.uiState.value.collapsedEventIds)
+    assertTrue(vm.uiState.value.expandedEventIds.isEmpty())
     vm.toggleLiveGameExpanded("401671789")
-    assertTrue("401671789" in vm.uiState.value.collapsedEventIds)
+    assertTrue("401671789" in vm.uiState.value.expandedEventIds)
     vm.toggleLiveGameExpanded("401671789")
-    assertFalse("401671789" in vm.uiState.value.collapsedEventIds)
+    assertFalse("401671789" in vm.uiState.value.expandedEventIds)
   }
 
   @Test

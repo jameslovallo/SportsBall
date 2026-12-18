@@ -400,11 +400,12 @@ class SportsBallUiTest {
 
   @Test
   @Config(sdk = [36], qualifiers = "w768dp-h1024dp")
-  fun `tapping live game card collapses details and transitions multi-column layout`() {
+  fun `live game card starts collapsed and tapping toggles details and multi-column layout`() {
     val (initialState, _) = createLiveAndIdleState()
+    val defaultCollapsedState = initialState.copy(expandedEventIds = emptySet())
 
     composeTestRule.setContent {
-      val currentState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(initialState) }
+      val currentState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(defaultCollapsedState) }
       SportsBallTheme(dynamicColor = false) {
         SportsBallScreen(
           uiState = currentState.value,
@@ -418,27 +419,27 @@ class SportsBallUiTest {
           onToggleLiveGameExpanded = { eventId ->
             val current = currentState.value
             val updated =
-              if (eventId in current.collapsedEventIds) {
-                current.collapsedEventIds - eventId
+              if (eventId in current.expandedEventIds) {
+                current.expandedEventIds - eventId
               } else {
-                current.collapsedEventIds + eventId
+                current.expandedEventIds + eventId
               }
-            currentState.value = current.copy(collapsedEventIds = updated)
+            currentState.value = current.copy(expandedEventIds = updated)
           },
         )
       }
     }
 
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag("live_game_details_401671789").assertIsDisplayed()
-
-    composeTestRule.onNodeWithTag("live_game_card_401671789").performClick()
-    composeTestRule.waitForIdle()
     assertEquals(0, composeTestRule.onAllNodes(androidx.compose.ui.test.hasTestTag("live_game_details_401671789")).fetchSemanticsNodes().size)
 
     composeTestRule.onNodeWithTag("live_game_card_401671789").performClick()
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("live_game_details_401671789").assertIsDisplayed()
+
+    composeTestRule.onNodeWithTag("live_game_card_401671789").performClick()
+    composeTestRule.waitForIdle()
+    assertEquals(0, composeTestRule.onAllNodes(androidx.compose.ui.test.hasTestTag("live_game_details_401671789")).fetchSemanticsNodes().size)
   }
 
   @Test
@@ -484,6 +485,7 @@ class SportsBallUiTest {
             SportsBallUiState(
               followedTeams = listOf(arsenal),
               dashboardItems = listOf(TeamDashboardItem(arsenal, liveGame = soccerGame)),
+              expandedEventIds = setOf("777"),
             ),
           onOpenSearch = {},
           onCloseSearch = {},
@@ -654,6 +656,7 @@ class SportsBallUiTest {
           ),
       )
     return SportsBallUiState(
+      expandedEventIds = setOf(liveGame.eventId),
       followedTeams = listOf(lions, spartans),
       dashboardItems =
         listOf(
