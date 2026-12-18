@@ -304,10 +304,11 @@ class SportsNotificationManager(
     val awayColor = resolveColorInt(game.awayTeam.primaryColorHex, isDark = isNight)
     val homeColor = resolveColorInt(game.homeTeam.primaryColorHex, isDark = isNight)
     val baseSurface = ContextCompat.getColor(appContext, R.color.notification_card_surface)
+    val primaryText = ContextCompat.getColor(appContext, R.color.notification_text_primary)
     val secondaryText = ContextCompat.getColor(appContext, R.color.notification_text_secondary)
 
     val awayBitmap =
-      bitmapLoader.loadTeamLogo(game.awayTeam.logoUrl, maxSizePx = 128)?.let {
+      bitmapLoader.loadTeamLogo(game.awayTeam.logoUrl, maxSizePx = 256)?.let {
         LiveCardBitmapRenderer.ensureLogoContrastBitmap(
           logoBitmap = it,
           parentSurfaceColor = baseSurface,
@@ -316,7 +317,7 @@ class SportsNotificationManager(
         )
       } ?: LiveCardBitmapRenderer.renderFallbackBadgeBitmap(112, awayColor, game.awayTeam.abbreviation)
     val homeBitmap =
-      bitmapLoader.loadTeamLogo(game.homeTeam.logoUrl, maxSizePx = 128)?.let {
+      bitmapLoader.loadTeamLogo(game.homeTeam.logoUrl, maxSizePx = 256)?.let {
         LiveCardBitmapRenderer.ensureLogoContrastBitmap(
           logoBitmap = it,
           parentSurfaceColor = baseSurface,
@@ -325,11 +326,16 @@ class SportsNotificationManager(
         )
       } ?: LiveCardBitmapRenderer.renderFallbackBadgeBitmap(112, homeColor, game.homeTeam.abbreviation)
 
+    // Match the in-app LiveGameCard divider geometry: 22dp sideways slope in a 172dp tall area,
+    // with a 34dp half-gap around the centered VS label and a 2dp stroke.
     val dividerBitmap =
       LiveCardBitmapRenderer.renderDiagonalDividerBitmap(
-        widthPx = 120,
-        heightPx = 160,
+        widthPx = 656,
+        heightPx = 344,
         lineColor = secondaryText,
+        dxFraction = 44f / 656f,
+        gapHalfFraction = 68f / 344f,
+        strokeWidthFraction = 4f / 344f,
       )
     val winProbBitmap =
       LiveCardBitmapRenderer.renderWinProbabilityBitmap(
@@ -369,9 +375,17 @@ class SportsNotificationManager(
           R.id.notif_expanded_away_score,
           boldIfLeading(game.awayTeam.scoreDisplay, game.awayTeam.isLeading),
         )
+        setTextViewTextColor(
+          R.id.notif_expanded_away_score,
+          if (game.awayTeam.isLeading) primaryText else secondaryText,
+        )
         setTextViewText(
           R.id.notif_expanded_home_score,
           boldIfLeading(game.homeTeam.scoreDisplay, game.homeTeam.isLeading),
+        )
+        setTextViewTextColor(
+          R.id.notif_expanded_home_score,
+          if (game.homeTeam.isLeading) primaryText else secondaryText,
         )
         setTextViewText(R.id.notif_expanded_clock, game.clockDisplay)
         setTextViewText(R.id.notif_expanded_away_prob, "${game.awayTeam.abbreviation} $awayPct%")

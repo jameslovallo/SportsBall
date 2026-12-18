@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -84,6 +83,9 @@ object LiveCardBitmapRenderer {
     widthPx: Int,
     heightPx: Int,
     @ColorInt lineColor: Int,
+    dxFraction: Float = 0.24f,
+    gapHalfFraction: Float = 0.23f,
+    strokeWidthFraction: Float = 0.025f,
   ): Bitmap {
     val w = widthPx.coerceAtLeast(16)
     val h = heightPx.coerceAtLeast(16)
@@ -93,20 +95,20 @@ object LiveCardBitmapRenderer {
     val paint =
       Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ColorUtils.setAlphaComponent(lineColor, 165)
-        strokeWidth = (h * 0.025f).coerceAtLeast(3f)
+        strokeWidth = (h * strokeWidthFraction).coerceAtLeast(2f)
         strokeCap = Paint.Cap.ROUND
         style = Paint.Style.STROKE
       }
 
     val cx = w / 2f
     val cy = h / 2f
-    val dx = w * 0.24f
+    val dx = w * dxFraction
     val startX = cx + dx
-    val startY = h * 0.06f
+    val startY = h * 0.046f
     val endX = cx - dx
-    val endY = h * 0.94f
+    val endY = h * 0.954f
     val totalDy = (endY - startY).coerceAtLeast(1f)
-    val gapHalf = h * 0.23f
+    val gapHalf = h * gapHalfFraction
     val tTopEnd = ((cy - gapHalf - startY) / totalDy).coerceIn(0f, 0.45f)
     val tBottomStart = ((cy + gapHalf - startY) / totalDy).coerceIn(0.55f, 1f)
 
@@ -141,23 +143,16 @@ object LiveCardBitmapRenderer {
     val canvas = Canvas(bitmap)
 
     val radius = h / 2f
-    val clipPath =
-      Path().apply {
-        addRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), radius, radius, Path.Direction.CW)
-      }
-    canvas.clipPath(clipPath)
-    canvas.drawColor(trackColor)
-
     val clamped =
       if (awayProbability.isFinite()) awayProbability.coerceIn(0.02f, 0.98f) else 0.5f
-    val gap = (h * 0.4f).coerceAtLeast(2f)
+    val gap = (h * 0.6f).coerceAtLeast(2f)
     val splitX = (w - gap) * clamped
 
     val awayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = awayColor }
     val homePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = homeColor }
 
-    canvas.drawRect(0f, 0f, splitX, h.toFloat(), awayPaint)
-    canvas.drawRect(splitX + gap, 0f, w.toFloat(), h.toFloat(), homePaint)
+    canvas.drawRoundRect(RectF(0f, 0f, splitX, h.toFloat()), radius, radius, awayPaint)
+    canvas.drawRoundRect(RectF(splitX + gap, 0f, w.toFloat(), h.toFloat()), radius, radius, homePaint)
     return bitmap
   }
 
