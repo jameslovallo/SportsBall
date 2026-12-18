@@ -21,6 +21,7 @@ import com.example.domain.model.TeamDashboardItem
 import com.example.domain.model.TeamSearchResult
 import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -150,6 +151,7 @@ class SportsRepositoryImpl(
     if (teams.isEmpty()) return emptyList()
 
     return coroutineScope {
+      val anyNetworkSuccess = AtomicBoolean(false)
       val espnLeagues =
         teams
           .filter { it.source == DataSource.ESPN }
@@ -162,7 +164,9 @@ class SportsRepositoryImpl(
             async(ioDispatcher) {
               val events =
                 try {
-                  espnApi.getScoreboard(sport, league).events.orEmpty()
+                  espnApi.getScoreboard(sport, league).events.orEmpty().also {
+                    anyNetworkSuccess.set(true)
+                  }
                 } catch (ce: CancellationException) {
                   throw ce
                 } catch (_: Exception) {
@@ -207,7 +211,9 @@ class SportsRepositoryImpl(
               val (sport, league) = slugs
               val summary: EspnGameSummaryResponse? =
                 try {
-                  espnApi.getGameSummary(sport, league, eventId)
+                  espnApi.getGameSummary(sport, league, eventId).also {
+                    anyNetworkSuccess.set(true)
+                  }
                 } catch (ce: CancellationException) {
                   throw ce
                 } catch (_: Exception) {
@@ -260,7 +266,9 @@ class SportsRepositoryImpl(
                       }
                     val detail =
                       try {
-                        espnApi.getTeamDetail(team.sportSlug, team.leagueSlug, team.externalTeamId).team
+                        espnApi.getTeamDetail(team.sportSlug, team.leagueSlug, team.externalTeamId).team.also {
+                          anyNetworkSuccess.set(true)
+                        }
                       } catch (ce: CancellationException) {
                         throw ce
                       } catch (_: Exception) {
@@ -272,7 +280,9 @@ class SportsRepositoryImpl(
                           team.sportSlug,
                           team.leagueSlug,
                           team.externalTeamId,
-                        )
+                        ).also {
+                          anyNetworkSuccess.set(true)
+                        }
                       } catch (ce: CancellationException) {
                         throw ce
                       } catch (_: Exception) {
@@ -347,7 +357,9 @@ class SportsRepositoryImpl(
                   DataSource.THESPORTSDB -> {
                     val nextEvents =
                       try {
-                        theSportsDbApi.getNextEvents(team.externalTeamId).events.orEmpty()
+                        theSportsDbApi.getNextEvents(team.externalTeamId).events.orEmpty().also {
+                          anyNetworkSuccess.set(true)
+                        }
                       } catch (ce: CancellationException) {
                         throw ce
                       } catch (_: Exception) {
@@ -367,6 +379,10 @@ class SportsRepositoryImpl(
           }
           .awaitAll()
           .toMap()
+
+      if (!anyNetworkSuccess.get()) {
+        throw IllegalStateException("Dashboard refresh failed for all requests")
+      }
 
       val liveItems = mutableListOf<TeamDashboardItem>()
       val idleItems = mutableListOf<TeamDashboardItem>()

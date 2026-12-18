@@ -301,6 +301,7 @@ fun SportsBallScreen(
           expandedEventIds = uiState.expandedEventIds,
           notificationSettings = uiState.notificationSettings,
           isLoading = uiState.isLoadingDashboard,
+          isHydrated = uiState.isDashboardHydrated,
           onFindTeam = onOpenSearch,
           onRequestRemoveTeam = onRequestRemoveTeam,
           onToggleLiveGameExpanded = onToggleLiveGameExpanded,
@@ -366,6 +367,7 @@ private fun DashboardContent(
   expandedEventIds: Set<String>,
   notificationSettings: NotificationSettingsState,
   isLoading: Boolean,
+  isHydrated: Boolean,
   onFindTeam: () -> Unit,
   onRequestRemoveTeam: (FollowedTeam) -> Unit,
   onToggleLiveGameExpanded: (String) -> Unit,
@@ -399,7 +401,9 @@ private fun DashboardContent(
       }
     }
 
-    if (items.isEmpty()) {
+    if (!isHydrated) {
+      // Hold the background until local cache and followed teams are ready.
+    } else if (items.isEmpty()) {
       EmptyTeamsState(
         onFindTeam = onFindTeam,
         modifier = Modifier.fillMaxSize(),

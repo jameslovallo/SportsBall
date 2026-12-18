@@ -28,6 +28,8 @@ class MainActivity : ComponentActivity() {
     val database = SportsBallDatabase.getInstance(applicationContext)
     val okHttpClient = NetworkModule.createOkHttpClient()
     val moshi = NetworkModule.createMoshi()
+    val dashboardCacheStore = SharedPreferencesDashboardCacheStore(applicationContext, moshi)
+    val sportOrderStore = SharedPreferencesSportOrderStore(applicationContext)
     val repository =
       SportsRepositoryImpl(
         followedTeamDao = database.followedTeamDao(),
@@ -52,9 +54,8 @@ class MainActivity : ComponentActivity() {
               SportsBallViewModel.Factory(
                 repository = repository,
                 notificationCoordinator = notificationManager,
-                sportOrderStore = SharedPreferencesSportOrderStore(applicationContext),
-                dashboardCacheStore =
-                  SharedPreferencesDashboardCacheStore(applicationContext, moshi),
+                sportOrderStore = sportOrderStore,
+                dashboardCacheStore = dashboardCacheStore,
               )
           )
         SportsBallRoute(viewModel = viewModel)

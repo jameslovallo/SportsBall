@@ -41,6 +41,7 @@ data class SportsBallUiState(
   val dashboardItems: List<TeamDashboardItem> = emptyList(),
   val sportOrder: List<String> = emptyList(),
   val isLoadingDashboard: Boolean = false,
+  val isDashboardHydrated: Boolean = true,
   val teamPendingRemoval: FollowedTeam? = null,
   val expandedEventIds: Set<String> = emptySet(),
   val notificationSettings: NotificationSettingsState = NotificationSettingsState(),
@@ -59,12 +60,14 @@ class SportsBallViewModel(
 
   private var isRefreshingDashboard = false
   private var lastRefreshStartedAtMillis = 0L
+  private var cachedDashboardByTeamId: Map<String, TeamDashboardItem> = emptyMap()
 
   private val _uiState =
     MutableStateFlow(
       SportsBallUiState(
         notificationSettings = notificationCoordinator.currentSettings(),
         sportOrder = sportOrderStore.getSportOrder(),
+        isDashboardHydrated = false,
       )
     )
   val uiState: StateFlow<SportsBallUiState> = _uiState.asStateFlow()
@@ -91,21 +94,28 @@ class SportsBallViewModel(
 
   private fun observeFollowedTeams() {
     viewModelScope.launch {
+      cachedDashboardByTeamId =
+        try {
+          dashboardCacheStore.getDashboardItems().associateBy { it.team.id }
+        } catch (ce: CancellationException) {
+          throw ce
+        } catch (_: Exception) {
+          emptyMap()
+        }
       repository.followedTeams.collect { teams ->
         followedIdsFlow.value = teams.map { it.id }.toSet()
-        val cachedByTeamId =
-          dashboardCacheStore.getDashboardItems().associateBy { it.team.id }
         _uiState.update { state ->
           val existingByTeamId = state.dashboardItems.associateBy { it.team.id }
           val immediateItems =
             teams.map { team ->
               existingByTeamId[team.id]?.copy(team = team)
-                ?: cachedByTeamId[team.id]?.copy(team = team)
+                ?: cachedDashboardByTeamId[team.id]?.copy(team = team)
                 ?: TeamDashboardItem(team = team)
             }
           state.copy(
             followedTeams = teams,
             dashboardItems = sortDashboardItems(immediateItems),
+            isDashboardHydrated = true,
           )
         }
         refreshDashboard(teams)
@@ -313,6 +323,7 @@ class SportsBallViewModel(
 
   private suspend fun refreshDashboard(teams: List<FollowedTeam>) {
     if (teams.isEmpty()) {
+      cachedDashboardByTeamId = emptyMap()
       dashboardCacheStore.saveDashboardItems(emptyList())
       _uiState.update { it.copy(isLoadingDashboard = false, dashboardItems = emptyList()) }
       notifyDashboardUpdated(emptyList())
@@ -321,7 +332,8 @@ class SportsBallViewModel(
     isRefreshingDashboard = true
     lastRefreshStartedAtMillis = System.currentTimeMillis()
     try {
-      _uiState.update { it.copy(isLoadingDashboard = true) }
+      val hasCachedDetails = teams.any { team -> cachedDashboardByTeamId[team.id]?.hasDisplayData() == true }
+      _uiState.update { it.copy(isLoadingDashboard = !hasCachedDetails) }
       var fetchedFromNetwork = false
       val refreshed =
         try {
@@ -329,14 +341,14 @@ class SportsBallViewModel(
         } catch (ce: CancellationException) {
           throw ce
         } catch (_: Exception) {
-          val cachedByTeamId =
-            dashboardCacheStore.getDashboardItems().associateBy { it.team.id }
+          val cachedByTeamId = cachedDashboardByTeamId
           teams.map { team ->
             cachedByTeamId[team.id]?.copy(team = team) ?: TeamDashboardItem(team = team, liveGame = null)
           }
         }
       val sorted = sortDashboardItems(refreshed)
       if (fetchedFromNetwork) {
+        cachedDashboardByTeamId = sorted.associateBy { it.team.id }
         dashboardCacheStore.saveDashboardItems(sorted)
       }
       val liveGames = sorted.mapNotNull { it.liveGame }
@@ -362,6 +374,9 @@ class SportsBallViewModel(
       // Notification failures must not stop the dashboard from refreshing.
     }
   }
+
+  private fun TeamDashboardItem.hasDisplayData(): Boolean =
+    liveGame != null || standingDisplay != null || nextGame != null || seasonEnded
 
   private fun sortDashboardItems(items: List<TeamDashboardItem>): List<TeamDashboardItem> =
     items.sortedWith(compareByDescending<TeamDashboardItem> { it.isLive }.thenBy { it.team.addedAtMillis })

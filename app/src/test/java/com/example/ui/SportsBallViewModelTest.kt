@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.example.data.local.DashboardCacheStore
 import com.example.data.repository.SportsRepository
 import com.example.domain.model.DataSource
 import com.example.domain.model.FollowedTeam
@@ -11,6 +12,7 @@ import com.example.domain.model.TeamDashboardItem
 import com.example.domain.model.TeamSearchResult
 import com.example.notifications.NoOpNotificationCoordinator
 import com.example.notifications.NotificationCoordinator
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -38,8 +40,14 @@ class SportsBallViewModelTest {
   private class FakeSportsRepository : SportsRepository {
     private val teamsFlow = MutableStateFlow<List<FollowedTeam>>(emptyList())
     var liveTeamIds: Set<String> = emptySet()
+    var fetchGate: CompletableDeferred<Unit>? = null
+    var fetchFailure: Exception? = null
 
     override val followedTeams: Flow<List<FollowedTeam>> = teamsFlow
+
+    fun setFollowedTeams(teams: List<FollowedTeam>) {
+      teamsFlow.value = teams
+    }
 
     override suspend fun followTeam(team: TeamSearchResult) {
       val followed =
@@ -98,8 +106,10 @@ class SportsBallViewModelTest {
       }
     }
 
-    override suspend fun fetchDashboard(teams: List<FollowedTeam>): List<TeamDashboardItem> =
-      teams.map { team ->
+    override suspend fun fetchDashboard(teams: List<FollowedTeam>): List<TeamDashboardItem> {
+      fetchGate?.await()
+      fetchFailure?.let { throw it }
+      return teams.map { team ->
         val live =
           if (team.id in liveTeamIds) {
             LiveGame(
@@ -122,6 +132,20 @@ class SportsBallViewModelTest {
           }
         TeamDashboardItem(team = team, liveGame = live)
       }
+    }
+  }
+
+  private class FakeDashboardCacheStore(
+    var items: List<TeamDashboardItem> = emptyList(),
+  ) : DashboardCacheStore {
+    var saveCount = 0
+
+    override suspend fun getDashboardItems(): List<TeamDashboardItem> = items
+
+    override suspend fun saveDashboardItems(items: List<TeamDashboardItem>) {
+      this.items = items
+      saveCount++
+    }
   }
 
   @Before
@@ -165,6 +189,84 @@ class SportsBallViewModelTest {
     assertFalse(vm.uiState.value.isSearchActive)
     assertEquals("", vm.uiState.value.searchQuery)
     assertTrue(vm.uiState.value.searchResults.isEmpty())
+  }
+
+  @Test
+  fun `cached dashboard shows immediately without loading while refresh is in flight`() = runTest {
+    val team =
+      FollowedTeam(
+        id = "espn:football:nfl:8",
+        source = DataSource.ESPN,
+        externalTeamId = "8",
+        sportSlug = "football",
+        leagueSlug = "nfl",
+        sportDisplayName = "American Football",
+        leagueDisplayName = "NFL",
+        name = "Detroit Lions",
+        shortName = "Lions",
+        abbreviation = "DET",
+        primaryColorHex = "#0076B6",
+        alternateColorHex = null,
+        logoUrl = null,
+        addedAtMillis = 1L,
+      )
+    val cached = TeamDashboardItem(team = team, standingDisplay = "9-2")
+    val repo =
+      FakeSportsRepository().apply {
+        setFollowedTeams(listOf(team))
+        fetchGate = CompletableDeferred()
+      }
+    val cache = FakeDashboardCacheStore(listOf(cached))
+    val vm = SportsBallViewModel(repo, dashboardCacheStore = cache, enableAutoRefresh = false)
+
+    advanceUntilIdle()
+
+    assertTrue(vm.uiState.value.isDashboardHydrated)
+    assertEquals("9-2", vm.uiState.value.dashboardItems.single().standingDisplay)
+    assertFalse(vm.uiState.value.isLoadingDashboard)
+    assertEquals(0, cache.saveCount)
+
+    repo.fetchGate?.complete(Unit)
+    advanceUntilIdle()
+
+    assertFalse(vm.uiState.value.isLoadingDashboard)
+    assertEquals(1, cache.saveCount)
+  }
+
+  @Test
+  fun `failed refresh keeps cached dashboard and does not overwrite cache`() = runTest {
+    val team =
+      FollowedTeam(
+        id = "espn:football:nfl:8",
+        source = DataSource.ESPN,
+        externalTeamId = "8",
+        sportSlug = "football",
+        leagueSlug = "nfl",
+        sportDisplayName = "American Football",
+        leagueDisplayName = "NFL",
+        name = "Detroit Lions",
+        shortName = "Lions",
+        abbreviation = "DET",
+        primaryColorHex = "#0076B6",
+        alternateColorHex = null,
+        logoUrl = null,
+        addedAtMillis = 1L,
+      )
+    val cached = TeamDashboardItem(team = team, standingDisplay = "9-2")
+    val repo =
+      FakeSportsRepository().apply {
+        setFollowedTeams(listOf(team))
+        fetchFailure = IllegalStateException("offline")
+      }
+    val cache = FakeDashboardCacheStore(listOf(cached))
+    val vm = SportsBallViewModel(repo, dashboardCacheStore = cache, enableAutoRefresh = false)
+
+    advanceUntilIdle()
+
+    assertEquals("9-2", vm.uiState.value.dashboardItems.single().standingDisplay)
+    assertFalse(vm.uiState.value.isLoadingDashboard)
+    assertEquals(0, cache.saveCount)
+    assertEquals("9-2", cache.items.single().standingDisplay)
   }
 
   @Test
