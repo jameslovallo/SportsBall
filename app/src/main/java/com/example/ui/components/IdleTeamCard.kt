@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -29,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -199,54 +197,59 @@ fun IdleTeamCard(
         val showNoUpcomingGame = !seasonEnded && nextGame == null
         val showNextSection = showNextGame || showNoUpcomingGame
 
+        Text(
+          text = team.name,
+          style = MaterialTheme.typography.titleMedium,
+          fontWeight = FontWeight.Bold,
+          color = primaryTextColor,
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.fillMaxWidth().testTag("idle_team_name_${team.id}"),
+        )
+
+        val hasSecondaryLine = hasRecord || hasStanding
+
+        Spacer(modifier = Modifier.height(if (hasSecondaryLine) 4.dp else 0.dp))
+
         Row(
-          verticalAlignment = Alignment.CenterVertically,
-          modifier = Modifier.fillMaxWidth(),
+          modifier =
+            Modifier.fillMaxWidth()
+              .then(if (hasSecondaryLine) Modifier else Modifier.height(0.dp))
         ) {
-          Text(
-            text = team.name,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = primaryTextColor,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).testTag("idle_team_name_${team.id}"),
-          )
-          Spacer(modifier = Modifier.width(if (hasRecord) 8.dp else 0.dp))
-          Box(
-            modifier =
-              if (hasRecord) {
-                Modifier.clip(RoundedCornerShape(50))
-                  .background(primaryTextColor.copy(alpha = 0.12f))
-                  .padding(horizontal = 10.dp, vertical = 4.dp)
-                  .testTag("idle_team_record_${team.id}")
-              } else {
-                Modifier.width(0.dp)
-              }
-          ) {
+          if (hasRecord) {
             Text(
               text = recordText.orEmpty(),
-              style = MaterialTheme.typography.labelMedium,
+              style = MaterialTheme.typography.bodyLarge,
               fontWeight = FontWeight.Bold,
               color = primaryTextColor,
               maxLines = 1,
+              modifier = Modifier.alignByBaseline().testTag("idle_team_record_${team.id}"),
+            )
+          }
+          if (hasRecord && hasStanding) {
+            Text(
+              text = " • ",
+              style = MaterialTheme.typography.bodyMedium,
+              color = secondaryTextColor,
+              maxLines = 1,
+              modifier = Modifier.alignByBaseline(),
+            )
+          }
+          if (hasStanding) {
+            Text(
+              text = standingLine.orEmpty(),
+              style = MaterialTheme.typography.bodyMedium,
+              fontWeight = FontWeight.Medium,
+              color = secondaryTextColor,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+              modifier =
+                Modifier.weight(1f)
+                  .alignByBaseline()
+                  .testTag("idle_team_standing_${team.id}"),
             )
           }
         }
-
-        Spacer(modifier = Modifier.height(if (hasStanding) 4.dp else 0.dp))
-
-        Text(
-          text = standingLine.orEmpty(),
-          style = MaterialTheme.typography.bodyMedium,
-          fontWeight = FontWeight.Medium,
-          color = secondaryTextColor,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-          modifier =
-            Modifier.then(if (hasStanding) Modifier else Modifier.height(0.dp))
-              .testTag("idle_team_standing_${team.id}"),
-        )
 
         Spacer(modifier = Modifier.height(if (showNextSection) 4.dp else 0.dp))
 
