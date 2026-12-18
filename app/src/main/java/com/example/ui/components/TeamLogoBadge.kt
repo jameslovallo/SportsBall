@@ -17,6 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,7 +33,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
+import coil.compose.AsyncImagePainter
 import coil.compose.SubcomposeAsyncImage
+import coil.compose.SubcomposeAsyncImageContent
 import coil.request.ImageRequest
 import com.example.R
 import com.example.ui.theme.LogoContrastAnalyzer
@@ -101,26 +104,26 @@ fun TeamLogoBadge(
     contentAlignment = Alignment.Center,
     modifier = modifier.size(size).then(backdropModifier).padding(innerPadding),
   ) {
-    if (!logoUrl.isNullOrBlank()) {
-      val request =
-        remember(logoUrl, context) {
-          ImageRequest.Builder(context)
-            .data(logoUrl)
-            .allowHardware(false)
-            .crossfade(true)
-            .build()
-        }
+    val request =
+      remember(logoUrl, context) {
+        ImageRequest.Builder(context)
+          .data(logoUrl)
+          .allowHardware(false)
+          .crossfade(true)
+          .build()
+      }
 
-      SubcomposeAsyncImage(
-        model = request,
-        contentDescription = stringResource(R.string.cd_team_logo, teamName),
-        contentScale = ContentScale.Fit,
-        onSuccess = { success ->
+    SubcomposeAsyncImage(
+      model = request,
+      contentDescription = stringResource(R.string.cd_team_logo, teamName),
+      contentScale = ContentScale.Fit,
+      onState = { state ->
+        if (state is AsyncImagePainter.State.Success) {
           val cached = LogoContrastAnalyzer.getCachedProfile(logoUrl)
           if (cached != null) {
             profile = cached
           } else {
-            val drawable = success.result.drawable
+            val drawable = state.result.drawable
             coroutineScope.launch {
               val analyzed =
                 withContext(Dispatchers.Default) {
@@ -135,21 +138,26 @@ fun TeamLogoBadge(
               }
             }
           }
-        },
-        error = {
-          FallbackShield(accentColor = accentColor, teamName = teamName, size = size * 0.72f)
-        },
-        loading = {
+        }
+      },
+      modifier = Modifier.fillMaxSize(),
+    ) {
+      val state by painter.state.collectAsState()
+      when (state) {
+        is AsyncImagePainter.State.Success -> SubcomposeAsyncImageContent()
+        is AsyncImagePainter.State.Loading ->
           FallbackShield(
             accentColor = accentColor.copy(alpha = 0.35f),
             teamName = teamName,
             size = size * 0.72f,
           )
-        },
-        modifier = Modifier.fillMaxSize(),
-      )
-    } else {
-      FallbackShield(accentColor = accentColor, teamName = teamName, size = size * 0.72f)
+        else ->
+          FallbackShield(
+            accentColor = accentColor,
+            teamName = teamName,
+            size = size * 0.72f,
+          )
+      }
     }
   }
 }

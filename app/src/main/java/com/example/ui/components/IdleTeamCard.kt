@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -166,7 +167,7 @@ fun IdleTeamCard(
       Spacer(modifier = Modifier.width(16.dp))
 
       Column(
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.Top,
         modifier = Modifier.weight(1f),
       ) {
         val standingParts =
@@ -192,6 +193,11 @@ fun IdleTeamCard(
           }
         val standingLine =
           standingOnly ?: if (recordText == null) stringResource(R.string.status_no_standing) else null
+        val hasRecord = !recordText.isNullOrBlank()
+        val hasStanding = !standingLine.isNullOrBlank()
+        val showNextGame = !seasonEnded && nextGame != null
+        val showNoUpcomingGame = !seasonEnded && nextGame == null
+        val showNextSection = showNextGame || showNoUpcomingGame
 
         Row(
           verticalAlignment = Alignment.CenterVertically,
@@ -206,53 +212,63 @@ fun IdleTeamCard(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).testTag("idle_team_name_${team.id}"),
           )
-          if (!recordText.isNullOrBlank()) {
-            Spacer(modifier = Modifier.width(8.dp))
-            Box(
-              modifier =
+          Spacer(modifier = Modifier.width(if (hasRecord) 8.dp else 0.dp))
+          Box(
+            modifier =
+              if (hasRecord) {
                 Modifier.clip(RoundedCornerShape(50))
                   .background(primaryTextColor.copy(alpha = 0.12f))
                   .padding(horizontal = 10.dp, vertical = 4.dp)
                   .testTag("idle_team_record_${team.id}")
-            ) {
-              Text(
-                text = recordText,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = primaryTextColor,
-                maxLines = 1,
-              )
-            }
+              } else {
+                Modifier.width(0.dp)
+              }
+          ) {
+            Text(
+              text = recordText.orEmpty(),
+              style = MaterialTheme.typography.labelMedium,
+              fontWeight = FontWeight.Bold,
+              color = primaryTextColor,
+              maxLines = 1,
+            )
           }
         }
 
-        if (!standingLine.isNullOrBlank()) {
-          Text(
-            text = standingLine,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
-            color = secondaryTextColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.testTag("idle_team_standing_${team.id}"),
-          )
-        }
+        Spacer(modifier = Modifier.height(if (hasStanding) 4.dp else 0.dp))
 
-        if (!seasonEnded && nextGame != null) {
+        Text(
+          text = standingLine.orEmpty(),
+          style = MaterialTheme.typography.bodyMedium,
+          fontWeight = FontWeight.Medium,
+          color = secondaryTextColor,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier =
+            Modifier.then(if (hasStanding) Modifier else Modifier.height(0.dp))
+              .testTag("idle_team_standing_${team.id}"),
+        )
+
+        Spacer(modifier = Modifier.height(if (showNextSection) 4.dp else 0.dp))
+
+        Box(
+          modifier =
+            Modifier.then(if (showNextSection) Modifier else Modifier.height(0.dp))
+              .testTag("idle_team_next_game_${team.id}")
+        ) {
           Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.testTag("idle_team_next_game_${team.id}"),
+            modifier = Modifier.then(if (showNextGame) Modifier else Modifier.height(0.dp)),
           ) {
             TeamLogoBadge(
-              logoUrl = nextGame.opponentLogoUrl,
-              teamName = nextGame.opponentName ?: nextGame.matchupDisplay,
+              logoUrl = nextGame?.opponentLogoUrl,
+              teamName = nextGame?.opponentName ?: nextGame?.matchupDisplay ?: team.name,
               accentColor = accentColor,
               size = 28.dp,
             )
             Spacer(modifier = Modifier.width(10.dp))
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
               Text(
-                text = nextGame.dateTimeDisplay,
+                text = nextGame?.dateTimeDisplay.orEmpty(),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = primaryTextColor,
@@ -260,10 +276,11 @@ fun IdleTeamCard(
                 overflow = TextOverflow.Ellipsis,
               )
               val watchText =
-                if (!nextGame.watchDisplay.isNullOrBlank()) {
-                  stringResource(R.string.label_watch_on, nextGame.watchDisplay.orEmpty())
-                } else {
-                  stringResource(R.string.status_no_networks)
+                when {
+                  !nextGame?.watchDisplay.isNullOrBlank() ->
+                    stringResource(R.string.label_watch_on, nextGame?.watchDisplay.orEmpty())
+                  showNextGame -> stringResource(R.string.status_no_networks)
+                  else -> ""
                 }
               Text(
                 text = watchText,
@@ -275,14 +292,13 @@ fun IdleTeamCard(
               )
             }
           }
-        } else if (!seasonEnded) {
           Text(
-            text = stringResource(R.string.status_no_upcoming_game),
+            text = if (showNoUpcomingGame) stringResource(R.string.status_no_upcoming_game) else "",
             style = MaterialTheme.typography.bodySmall,
             color = secondaryTextColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.testTag("idle_team_next_game_${team.id}"),
+            modifier = Modifier.then(if (showNoUpcomingGame) Modifier else Modifier.height(0.dp)),
           )
         }
       }
