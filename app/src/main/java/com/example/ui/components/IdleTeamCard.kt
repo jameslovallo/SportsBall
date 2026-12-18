@@ -140,7 +140,7 @@ fun IdleTeamCard(
       verticalArrangement = Arrangement.Center,
       modifier =
         Modifier.fillMaxWidth()
-          .heightIn(min = 141.dp)
+          .heightIn(min = 112.dp)
           .background(animatedBgColor)
           .combinedClickable(
             onClick = {},
