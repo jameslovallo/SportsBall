@@ -137,9 +137,10 @@ fun IdleTeamCard(
         .testTag("idle_team_card_${team.id}"),
   ) {
     Column(
+      verticalArrangement = Arrangement.Center,
       modifier =
         Modifier.fillMaxWidth()
-          .heightIn(min = 112.dp)
+          .heightIn(min = 141.dp)
           .background(animatedBgColor)
           .combinedClickable(
             onClick = {},
@@ -252,8 +253,8 @@ fun IdleTeamCard(
         }
       }
 
-      Spacer(modifier = Modifier.height(8.dp))
       if (showNextGame) {
+        Spacer(modifier = Modifier.height(8.dp))
         Row(
           verticalAlignment = Alignment.CenterVertically,
           modifier = Modifier.fillMaxWidth(),
@@ -303,8 +304,6 @@ fun IdleTeamCard(
             }
           }
         }
-      } else {
-        Spacer(modifier = Modifier.height(37.dp))
       }
     }
   }
