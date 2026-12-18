@@ -119,8 +119,6 @@ fun IdleTeamCard(
 
   val haptics = LocalHapticFeedback.current
   val showNextGame = !seasonEnded && nextGame != null
-  val showNoUpcomingGame = !seasonEnded && nextGame == null
-  val showNextSection = showNextGame || showNoUpcomingGame
 
   Card(
     shape = MaterialTheme.shapes.large,
@@ -254,8 +252,8 @@ fun IdleTeamCard(
         }
       }
 
-      if (showNextSection) {
-        Spacer(modifier = Modifier.height(8.dp))
+      Spacer(modifier = Modifier.height(8.dp))
+      if (showNextGame) {
         Row(
           verticalAlignment = Alignment.CenterVertically,
           modifier = Modifier.fillMaxWidth(),
@@ -264,14 +262,12 @@ fun IdleTeamCard(
             contentAlignment = Alignment.CenterEnd,
             modifier = Modifier.width(64.dp),
           ) {
-            if (showNextGame) {
-              TeamLogoBadge(
-                logoUrl = nextGame?.opponentLogoUrl,
-                teamName = nextGame?.opponentName ?: nextGame?.matchupDisplay ?: team.name,
-                accentColor = accentColor,
-                size = 28.dp,
-              )
-            }
+            TeamLogoBadge(
+              logoUrl = nextGame?.opponentLogoUrl,
+              teamName = nextGame?.opponentName ?: nextGame?.matchupDisplay ?: team.name,
+              accentColor = accentColor,
+              size = 28.dp,
+            )
           }
 
           Spacer(modifier = Modifier.width(16.dp))
@@ -281,10 +277,7 @@ fun IdleTeamCard(
               Modifier.weight(1f)
                 .testTag("idle_team_next_game_${team.id}")
           ) {
-            Column(
-              verticalArrangement = Arrangement.spacedBy(1.dp),
-              modifier = Modifier.then(if (showNextGame) Modifier else Modifier.height(0.dp)),
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
               Text(
                 text = nextGame?.dateTimeDisplay.orEmpty(),
                 style = MaterialTheme.typography.bodyMedium,
@@ -294,11 +287,10 @@ fun IdleTeamCard(
                 overflow = TextOverflow.Ellipsis,
               )
               val watchText =
-                when {
-                  !nextGame?.watchDisplay.isNullOrBlank() ->
-                    stringResource(R.string.label_watch_on, nextGame?.watchDisplay.orEmpty())
-                  showNextGame -> stringResource(R.string.status_no_networks)
-                  else -> ""
+                if (!nextGame?.watchDisplay.isNullOrBlank()) {
+                  stringResource(R.string.label_watch_on, nextGame?.watchDisplay.orEmpty())
+                } else {
+                  stringResource(R.string.status_no_networks)
                 }
               Text(
                 text = watchText,
@@ -309,16 +301,10 @@ fun IdleTeamCard(
                 modifier = Modifier.testTag("idle_team_watch_${team.id}"),
               )
             }
-            Text(
-              text = if (showNoUpcomingGame) stringResource(R.string.status_no_upcoming_game) else "",
-              style = MaterialTheme.typography.bodySmall,
-              color = secondaryTextColor,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-              modifier = Modifier.then(if (showNoUpcomingGame) Modifier else Modifier.height(0.dp)),
-            )
           }
         }
+      } else {
+        Spacer(modifier = Modifier.height(37.dp))
       }
     }
   }
