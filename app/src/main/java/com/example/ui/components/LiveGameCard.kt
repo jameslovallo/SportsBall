@@ -27,7 +27,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -75,6 +77,14 @@ fun LiveGameCard(
       animationSpec = tween(durationMillis = 450),
       label = "away_win_prob",
     )
+  val awayGradientAlpha = 0.05f + 0.22f * animatedAwayProb
+  val homeGradientAlpha = 0.05f + 0.22f * (1f - animatedAwayProb)
+  val cardSurfaceBrush =
+    Brush.horizontalGradient(
+      0f to awayColor.copy(alpha = awayGradientAlpha).compositeOver(neutralSurface),
+      0.5f to neutralSurface,
+      1f to homeColor.copy(alpha = homeGradientAlpha).compositeOver(neutralSurface),
+    )
 
   ElevatedCard(
     shape = MaterialTheme.shapes.large,
@@ -85,7 +95,7 @@ fun LiveGameCard(
     Column(
       modifier =
         Modifier.fillMaxWidth()
-          .background(neutralSurface)
+          .background(cardSurfaceBrush)
           .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
           .padding(horizontal = 16.dp, vertical = 18.dp),
     ) {
@@ -261,26 +271,44 @@ private fun WinProbabilityBar(
     }
     Spacer(modifier = Modifier.height(6.dp))
     Row(
-      modifier =
-        Modifier.fillMaxWidth()
-          .height(10.dp)
-          .clip(RoundedCornerShape(50))
-          .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+      modifier = Modifier.fillMaxWidth().height(10.dp),
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-      Box(
-        modifier =
-          Modifier.weight(safeAwayProbability)
-            .fillMaxHeight()
-            .background(awayColor),
+      ProbabilityTrack(
+        progress = safeAwayProbability,
+        color = awayColor,
+        modifier = Modifier.weight(1f).fillMaxHeight(),
       )
-      Spacer(modifier = Modifier.width(2.dp))
-      Box(
-        modifier =
-          Modifier.weight((1f - safeAwayProbability).coerceAtLeast(0.02f))
-            .fillMaxHeight()
-            .background(homeColor),
+      ProbabilityTrack(
+        progress = (1f - safeAwayProbability).coerceAtLeast(0.02f),
+        color = homeColor,
+        alignEnd = true,
+        modifier = Modifier.weight(1f).fillMaxHeight(),
       )
     }
+  }
+}
+
+@Composable
+private fun ProbabilityTrack(
+  progress: Float,
+  color: Color,
+  modifier: Modifier = Modifier,
+  alignEnd: Boolean = false,
+) {
+  Box(
+    contentAlignment = if (alignEnd) Alignment.CenterEnd else Alignment.CenterStart,
+    modifier =
+      modifier
+        .clip(RoundedCornerShape(50))
+        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+  ) {
+    Box(
+      modifier =
+        Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f))
+          .fillMaxHeight()
+          .background(color)
+    )
   }
 }
 
