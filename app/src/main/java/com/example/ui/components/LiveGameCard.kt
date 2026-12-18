@@ -274,42 +274,21 @@ private fun WinProbabilityBar(
       modifier = Modifier.fillMaxWidth().height(10.dp),
       horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-      ProbabilityTrack(
-        progress = safeAwayProbability,
+      ProbabilityBar(
         color = awayColor,
-        modifier = Modifier.weight(1f).fillMaxHeight(),
+        modifier = Modifier.weight(safeAwayProbability).fillMaxHeight(),
       )
-      ProbabilityTrack(
-        progress = (1f - safeAwayProbability).coerceAtLeast(0.02f),
+      ProbabilityBar(
         color = homeColor,
-        alignEnd = true,
-        modifier = Modifier.weight(1f).fillMaxHeight(),
+        modifier = Modifier.weight(1f - safeAwayProbability).fillMaxHeight(),
       )
     }
   }
 }
 
 @Composable
-private fun ProbabilityTrack(
-  progress: Float,
-  color: Color,
-  modifier: Modifier = Modifier,
-  alignEnd: Boolean = false,
-) {
-  Box(
-    contentAlignment = if (alignEnd) Alignment.CenterEnd else Alignment.CenterStart,
-    modifier =
-      modifier
-        .clip(RoundedCornerShape(50))
-        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
-  ) {
-    Box(
-      modifier =
-        Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f))
-          .fillMaxHeight()
-          .background(color)
-    )
-  }
+private fun ProbabilityBar(color: Color, modifier: Modifier = Modifier) {
+  Box(modifier = modifier.clip(RoundedCornerShape(50)).background(color))
 }
 
 @Preview(showBackground = true)
