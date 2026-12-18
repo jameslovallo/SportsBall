@@ -3,6 +3,8 @@ package com.example.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.data.local.DashboardCacheStore
+import com.example.data.local.NoOpDashboardCacheStore
 import com.example.data.repository.SportsRepository
 import com.example.domain.model.FollowedTeam
 import com.example.domain.model.LiveGame
@@ -50,9 +52,13 @@ class SportsBallViewModel(
   private val repository: SportsRepository,
   private val notificationCoordinator: NotificationCoordinator = NoOpNotificationCoordinator(),
   private val sportOrderStore: SportOrderStore = NoOpSportOrderStore,
+  private val dashboardCacheStore: DashboardCacheStore = NoOpDashboardCacheStore,
   private val autoRefreshIntervalMs: Long = 30_000L,
   private val enableAutoRefresh: Boolean = true,
 ) : ViewModel() {
+
+  private var isRefreshingDashboard = false
+  private var lastRefreshStartedAtMillis = 0L
 
   private val _uiState =
     MutableStateFlow(
@@ -87,11 +93,15 @@ class SportsBallViewModel(
     viewModelScope.launch {
       repository.followedTeams.collect { teams ->
         followedIdsFlow.value = teams.map { it.id }.toSet()
+        val cachedByTeamId =
+          dashboardCacheStore.getDashboardItems().associateBy { it.team.id }
         _uiState.update { state ->
           val existingByTeamId = state.dashboardItems.associateBy { it.team.id }
           val immediateItems =
             teams.map { team ->
-              existingByTeamId[team.id]?.copy(team = team) ?: TeamDashboardItem(team = team)
+              existingByTeamId[team.id]?.copy(team = team)
+                ?: cachedByTeamId[team.id]?.copy(team = team)
+                ?: TeamDashboardItem(team = team)
             }
           state.copy(
             followedTeams = teams,
@@ -284,6 +294,15 @@ class SportsBallViewModel(
     viewModelScope.launch { refreshDashboard(_uiState.value.followedTeams) }
   }
 
+  fun onAppForegrounded() {
+    val state = _uiState.value
+    if (state.followedTeams.isEmpty() || state.isSearchActive) return
+    val now = System.currentTimeMillis()
+    if (isRefreshingDashboard) return
+    if (now - lastRefreshStartedAtMillis < FOREGROUND_REFRESH_THRESHOLD_MS) return
+    viewModelScope.launch { refreshDashboard(state.followedTeams) }
+  }
+
   private fun syncNotificationsNow() {
     viewModelScope.launch {
       val liveGames = _uiState.value.dashboardItems.mapNotNull { it.liveGame }
@@ -294,28 +313,43 @@ class SportsBallViewModel(
 
   private suspend fun refreshDashboard(teams: List<FollowedTeam>) {
     if (teams.isEmpty()) {
+      dashboardCacheStore.saveDashboardItems(emptyList())
       _uiState.update { it.copy(isLoadingDashboard = false, dashboardItems = emptyList()) }
       notifyDashboardUpdated(emptyList())
       return
     }
-    _uiState.update { it.copy(isLoadingDashboard = true) }
-    val refreshed =
-      try {
-        repository.fetchDashboard(teams)
-      } catch (ce: CancellationException) {
-        throw ce
-      } catch (_: Exception) {
-        teams.map { TeamDashboardItem(team = it, liveGame = null) }
+    isRefreshingDashboard = true
+    lastRefreshStartedAtMillis = System.currentTimeMillis()
+    try {
+      _uiState.update { it.copy(isLoadingDashboard = true) }
+      var fetchedFromNetwork = false
+      val refreshed =
+        try {
+          repository.fetchDashboard(teams).also { fetchedFromNetwork = true }
+        } catch (ce: CancellationException) {
+          throw ce
+        } catch (_: Exception) {
+          val cachedByTeamId =
+            dashboardCacheStore.getDashboardItems().associateBy { it.team.id }
+          teams.map { team ->
+            cachedByTeamId[team.id]?.copy(team = team) ?: TeamDashboardItem(team = team, liveGame = null)
+          }
+        }
+      val sorted = sortDashboardItems(refreshed)
+      if (fetchedFromNetwork) {
+        dashboardCacheStore.saveDashboardItems(sorted)
       }
-    val sorted = sortDashboardItems(refreshed)
-    val liveGames = sorted.mapNotNull { it.liveGame }
-    notifyDashboardUpdated(liveGames)
-    _uiState.update {
-      it.copy(
-        isLoadingDashboard = false,
-        dashboardItems = sorted,
-        notificationSettings = notificationCoordinator.currentSettings(),
-      )
+      val liveGames = sorted.mapNotNull { it.liveGame }
+      notifyDashboardUpdated(liveGames)
+      _uiState.update {
+        it.copy(
+          isLoadingDashboard = false,
+          dashboardItems = sorted,
+          notificationSettings = notificationCoordinator.currentSettings(),
+        )
+      }
+    } finally {
+      isRefreshingDashboard = false
     }
   }
 
@@ -336,6 +370,7 @@ class SportsBallViewModel(
     private val repository: SportsRepository,
     private val notificationCoordinator: NotificationCoordinator = NoOpNotificationCoordinator(),
     private val sportOrderStore: SportOrderStore = NoOpSportOrderStore,
+    private val dashboardCacheStore: DashboardCacheStore = NoOpDashboardCacheStore,
   ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -343,7 +378,12 @@ class SportsBallViewModel(
         repository = repository,
         notificationCoordinator = notificationCoordinator,
         sportOrderStore = sportOrderStore,
+        dashboardCacheStore = dashboardCacheStore,
       ) as T
     }
+  }
+
+  private companion object {
+    const val FOREGROUND_REFRESH_THRESHOLD_MS = 10_000L
   }
 }

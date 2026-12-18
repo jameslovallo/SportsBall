@@ -45,6 +45,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridItemScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragHandle
@@ -61,6 +62,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -82,6 +84,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.domain.model.BroadcastNetwork
@@ -110,6 +115,18 @@ fun SportsBallRoute(
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
+  val lifecycleOwner = LocalLifecycleOwner.current
+
+  DisposableEffect(lifecycleOwner) {
+    val observer =
+      LifecycleEventObserver { _, event ->
+        if (event == Lifecycle.Event.ON_RESUME) {
+          viewModel.onAppForegrounded()
+        }
+      }
+    lifecycleOwner.lifecycle.addObserver(observer)
+    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+  }
 
   var hasNotificationPermission by remember {
     mutableStateOf(checkNotificationPermission(context))
@@ -357,6 +374,16 @@ private fun DashboardContent(
   modifier: Modifier = Modifier,
 ) {
   val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+  val gridState = rememberLazyGridState()
+  val hasLiveGames = items.any { it.liveGame != null }
+  // Lazy grids anchor the first visible item by key, so a Live Now section inserted
+  // above the first sport heading stays scrolled out of view. Scroll back to the top
+  // when the Live Now section appears.
+  LaunchedEffect(hasLiveGames) {
+    if (hasLiveGames) {
+      gridState.scrollToItem(0)
+    }
+  }
   Column(modifier = modifier.fillMaxSize()) {
     // Keep the progress slot in place so showing the loader does not shift the dashboard.
     Box(
@@ -405,6 +432,7 @@ private fun DashboardContent(
 
         LazyVerticalGrid(
           columns = GridCells.Fixed(columns),
+          state = gridState,
           contentPadding =
             PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + bottomInset),
           horizontalArrangement = Arrangement.spacedBy(16.dp),

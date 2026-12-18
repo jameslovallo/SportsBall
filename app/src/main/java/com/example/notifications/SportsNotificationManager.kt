@@ -325,22 +325,6 @@ class SportsNotificationManager(
         )
       } ?: LiveCardBitmapRenderer.renderFallbackBadgeBitmap(112, homeColor, game.homeTeam.abbreviation)
 
-    val expandedBg =
-      LiveCardBitmapRenderer.renderCardBackgroundBitmap(
-        widthPx = 480,
-        heightPx = 220,
-        baseColor = baseSurface,
-        awayColor = awayColor,
-        homeColor = homeColor,
-      )
-    val collapsedBg =
-      LiveCardBitmapRenderer.renderCardBackgroundBitmap(
-        widthPx = 480,
-        heightPx = 96,
-        baseColor = baseSurface,
-        awayColor = awayColor,
-        homeColor = homeColor,
-      )
     val dividerBitmap =
       LiveCardBitmapRenderer.renderDiagonalDividerBitmap(
         widthPx = 120,
@@ -354,7 +338,7 @@ class SportsNotificationManager(
         awayProbability = game.awayWinProbability,
         awayColor = awayColor,
         homeColor = homeColor,
-        trackColor = baseSurface,
+        trackColor = android.graphics.Color.TRANSPARENT,
       )
 
     val awayPct = (normalizedAwayProbability(game.awayWinProbability) * 100f).roundToInt().coerceIn(1, 99)
@@ -362,7 +346,6 @@ class SportsNotificationManager(
 
     val collapsedViews =
       RemoteViews(appContext.packageName, R.layout.notification_live_game_collapsed).apply {
-        setImageViewBitmap(R.id.notif_collapsed_bg, collapsedBg)
         setImageViewBitmap(R.id.notif_collapsed_away_logo, awayBitmap)
         setImageViewBitmap(R.id.notif_collapsed_home_logo, homeBitmap)
         setTextViewText(
@@ -379,7 +362,6 @@ class SportsNotificationManager(
 
     val expandedViews =
       RemoteViews(appContext.packageName, R.layout.notification_live_game_expanded).apply {
-        setImageViewBitmap(R.id.notif_expanded_bg, expandedBg)
         setImageViewBitmap(R.id.notif_expanded_divider, dividerBitmap)
         setImageViewBitmap(R.id.notif_expanded_away_logo, awayBitmap)
         setImageViewBitmap(R.id.notif_expanded_home_logo, homeBitmap)

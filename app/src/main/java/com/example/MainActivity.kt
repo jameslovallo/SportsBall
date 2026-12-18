@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.local.SharedPreferencesDashboardCacheStore
 import com.example.data.local.SportsBallDatabase
 import com.example.data.remote.NetworkModule
 import com.example.data.remote.PlayStoreLogoResolver
@@ -52,6 +53,8 @@ class MainActivity : ComponentActivity() {
                 repository = repository,
                 notificationCoordinator = notificationManager,
                 sportOrderStore = SharedPreferencesSportOrderStore(applicationContext),
+                dashboardCacheStore =
+                  SharedPreferencesDashboardCacheStore(applicationContext, moshi),
               )
           )
         SportsBallRoute(viewModel = viewModel)
