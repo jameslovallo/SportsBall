@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -77,14 +78,13 @@ fun LiveGameCard(
       animationSpec = tween(durationMillis = 450),
       label = "away_win_prob",
     )
-  val awayGradientAlpha = 0.05f + 0.22f * animatedAwayProb
-  val homeGradientAlpha = 0.05f + 0.22f * (1f - animatedAwayProb)
-  val cardSurfaceBrush =
-    Brush.horizontalGradient(
-      0f to awayColor.copy(alpha = awayGradientAlpha).compositeOver(neutralSurface),
-      0.5f to neutralSurface,
-      1f to homeColor.copy(alpha = homeGradientAlpha).compositeOver(neutralSurface),
-    )
+  val awayGradientAlpha = 0.06f + 0.18f * animatedAwayProb
+  val homeGradientAlpha = 0.06f + 0.18f * (1f - animatedAwayProb)
+  val awayTint = awayColor.copy(alpha = awayGradientAlpha).compositeOver(neutralSurface)
+  val homeTint = homeColor.copy(alpha = homeGradientAlpha).compositeOver(neutralSurface)
+  val cardSurfaceBrush = Brush.horizontalGradient(0f to awayTint, 1f to homeTint)
+  val awayGlowAlpha = 0.10f + 0.28f * animatedAwayProb
+  val homeGlowAlpha = 0.10f + 0.28f * (1f - animatedAwayProb)
 
   ElevatedCard(
     shape = MaterialTheme.shapes.large,
@@ -95,7 +95,26 @@ fun LiveGameCard(
     Column(
       modifier =
         Modifier.fillMaxWidth()
-          .background(cardSurfaceBrush)
+          .drawBehind {
+            drawRect(brush = cardSurfaceBrush)
+            val glowRadius = size.width * 0.9f
+            drawRect(
+              brush =
+                Brush.radialGradient(
+                  colors = listOf(awayColor.copy(alpha = awayGlowAlpha), Color.Transparent),
+                  center = Offset(0f, size.height * 0.4f),
+                  radius = glowRadius,
+                )
+            )
+            drawRect(
+              brush =
+                Brush.radialGradient(
+                  colors = listOf(homeColor.copy(alpha = homeGlowAlpha), Color.Transparent),
+                  center = Offset(size.width, size.height * 0.4f),
+                  radius = glowRadius,
+                )
+            )
+          }
           .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
           .padding(horizontal = 16.dp, vertical = 18.dp),
     ) {
