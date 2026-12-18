@@ -375,7 +375,7 @@ class SportsNotificationManager(
           R.id.notif_expanded_away_score,
           boldIfLeading(game.awayTeam.scoreDisplay, game.awayTeam.isLeading),
         )
-        setTextViewTextColor(
+        setTextColor(
           R.id.notif_expanded_away_score,
           if (game.awayTeam.isLeading) primaryText else secondaryText,
         )
@@ -383,7 +383,7 @@ class SportsNotificationManager(
           R.id.notif_expanded_home_score,
           boldIfLeading(game.homeTeam.scoreDisplay, game.homeTeam.isLeading),
         )
-        setTextViewTextColor(
+        setTextColor(
           R.id.notif_expanded_home_score,
           if (game.homeTeam.isLeading) primaryText else secondaryText,
         )

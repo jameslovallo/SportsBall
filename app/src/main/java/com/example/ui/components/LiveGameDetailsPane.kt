@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsNone
@@ -24,7 +23,6 @@ import androidx.compose.material.icons.rounded.SportsScore
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -183,10 +181,9 @@ private fun WatchServiceRow(
   onOpenUrl: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val watchTargetUrl = gameUrl ?: network.serviceUrl
-  val storeOrServiceUrl =
-    network.playStorePackageId?.let { "https://play.google.com/store/apps/details?id=$it" }
-      ?: network.serviceUrl
+  // Prefer the broadcaster's own watch destination; use the game link only when the
+  // broadcaster has no known service URL.
+  val watchTargetUrl = network.serviceUrl ?: gameUrl
 
   Surface(
     shape = MaterialTheme.shapes.small,
@@ -229,41 +226,22 @@ private fun WatchServiceRow(
         }
       }
 
-      // Right: actions
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-      ) {
-        if (!watchTargetUrl.isNullOrBlank()) {
-          FilledTonalButton(
-            onClick = { onOpenUrl(watchTargetUrl) },
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            modifier = Modifier.testTag("watch_action_${network.name}"),
-          ) {
-            Icon(
-              imageVector = Icons.Rounded.PlayArrow,
-              contentDescription = null,
-              modifier = Modifier.size(18.dp),
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-              text = stringResource(R.string.action_watch),
-              style = MaterialTheme.typography.labelLarge,
-            )
-          }
-        }
-        if (!storeOrServiceUrl.isNullOrBlank()) {
-          IconButton(
-            onClick = { onOpenUrl(storeOrServiceUrl) },
-            modifier = Modifier.testTag("open_service_action_${network.name}"),
-          ) {
-            Icon(
-              imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-              contentDescription = stringResource(R.string.cd_open_service, network.name),
-              tint = MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.size(20.dp),
-            )
-          }
+      if (!watchTargetUrl.isNullOrBlank()) {
+        FilledTonalButton(
+          onClick = { onOpenUrl(watchTargetUrl) },
+          contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+          modifier = Modifier.testTag("watch_action_${network.name}"),
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.PlayArrow,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.width(4.dp))
+          Text(
+            text = stringResource(R.string.action_watch),
+            style = MaterialTheme.typography.labelLarge,
+          )
         }
       }
     }

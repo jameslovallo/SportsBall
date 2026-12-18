@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
@@ -250,7 +251,7 @@ class SportsBallUiTest {
     composeTestRule.onNodeWithTag("service_logo_CBS").assertIsDisplayed()
     composeTestRule.onNodeWithText("CBS").assertIsDisplayed()
     composeTestRule.onNodeWithTag("watch_action_CBS").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("open_service_action_CBS").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("open_service_action_CBS").assertDoesNotExist()
     composeTestRule.onNodeWithText("Key plays").assertIsDisplayed()
     composeTestRule.onNodeWithTag("scoring_play_p1").assertIsDisplayed()
     composeTestRule.onNodeWithTag("dashboard_grid").performScrollToIndex(3)

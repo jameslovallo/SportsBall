@@ -40,7 +40,6 @@
     <string name="status_no_next_game">Season has ended</string>
     <string name="status_no_upcoming_game">No upcoming game</string>
     <string name="action_watch">Watch</string>
-    <string name="cd_open_service">Open %1$s</string>
     <string name="cd_service_logo">%1$s logo</string>
     <string name="cd_notification_settings">Notifications and live activity</string>
     <string name="channel_score_changes_name">Score changes</string>
