@@ -118,6 +118,9 @@ fun IdleTeamCard(
   val secondaryTextColor = if (isLightBackground) Color(0xFF2F3C39) else Color(0xFFE3EAF0)
 
   val haptics = LocalHapticFeedback.current
+  val showNextGame = !seasonEnded && nextGame != null
+  val showNoUpcomingGame = !seasonEnded && nextGame == null
+  val showNextSection = showNextGame || showNoUpcomingGame
 
   Card(
     shape = MaterialTheme.shapes.large,
@@ -150,17 +153,31 @@ fun IdleTeamCard(
           )
           .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
-      TeamLogoBadge(
-        logoUrl = team.logoUrl,
-        teamName = team.name,
-        accentColor = accentColor,
-        size = 64.dp,
-        onProfileResolved = { resolved ->
-          if (resolved != null && resolved != logoProfile) {
-            logoProfile = resolved
-          }
-        },
-      )
+      Column(
+        horizontalAlignment = Alignment.End,
+        modifier = Modifier.width(64.dp),
+      ) {
+        TeamLogoBadge(
+          logoUrl = team.logoUrl,
+          teamName = team.name,
+          accentColor = accentColor,
+          size = 64.dp,
+          onProfileResolved = { resolved ->
+            if (resolved != null && resolved != logoProfile) {
+              logoProfile = resolved
+            }
+          },
+        )
+        if (showNextGame) {
+          Spacer(modifier = Modifier.height(8.dp))
+          TeamLogoBadge(
+            logoUrl = nextGame?.opponentLogoUrl,
+            teamName = nextGame?.opponentName ?: nextGame?.matchupDisplay ?: team.name,
+            accentColor = accentColor,
+            size = 64.dp,
+          )
+        }
+      }
 
       Spacer(modifier = Modifier.width(16.dp))
 
@@ -193,9 +210,6 @@ fun IdleTeamCard(
           standingOnly ?: if (recordText == null) stringResource(R.string.status_no_standing) else null
         val hasRecord = !recordText.isNullOrBlank()
         val hasStanding = !standingLine.isNullOrBlank()
-        val showNextGame = !seasonEnded && nextGame != null
-        val showNoUpcomingGame = !seasonEnded && nextGame == null
-        val showNextSection = showNextGame || showNoUpcomingGame
 
         Text(
           text = team.name,
@@ -258,42 +272,33 @@ fun IdleTeamCard(
             Modifier.then(if (showNextSection) Modifier else Modifier.height(0.dp))
               .testTag("idle_team_next_game_${team.id}")
         ) {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
+          Column(
+            verticalArrangement = Arrangement.spacedBy(1.dp),
             modifier = Modifier.then(if (showNextGame) Modifier else Modifier.height(0.dp)),
           ) {
-            TeamLogoBadge(
-              logoUrl = nextGame?.opponentLogoUrl,
-              teamName = nextGame?.opponentName ?: nextGame?.matchupDisplay ?: team.name,
-              accentColor = accentColor,
-              size = 28.dp,
+            Text(
+              text = nextGame?.dateTimeDisplay.orEmpty(),
+              style = MaterialTheme.typography.bodyMedium,
+              fontWeight = FontWeight.SemiBold,
+              color = primaryTextColor,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
             )
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-              Text(
-                text = nextGame?.dateTimeDisplay.orEmpty(),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = primaryTextColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-              val watchText =
-                when {
-                  !nextGame?.watchDisplay.isNullOrBlank() ->
-                    stringResource(R.string.label_watch_on, nextGame?.watchDisplay.orEmpty())
-                  showNextGame -> stringResource(R.string.status_no_networks)
-                  else -> ""
-                }
-              Text(
-                text = watchText,
-                style = MaterialTheme.typography.bodySmall,
-                color = secondaryTextColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.testTag("idle_team_watch_${team.id}"),
-              )
-            }
+            val watchText =
+              when {
+                !nextGame?.watchDisplay.isNullOrBlank() ->
+                  stringResource(R.string.label_watch_on, nextGame?.watchDisplay.orEmpty())
+                showNextGame -> stringResource(R.string.status_no_networks)
+                else -> ""
+              }
+            Text(
+              text = watchText,
+              style = MaterialTheme.typography.bodySmall,
+              color = secondaryTextColor,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.testTag("idle_team_watch_${team.id}"),
+            )
           }
           Text(
             text = if (showNoUpcomingGame) stringResource(R.string.status_no_upcoming_game) else "",
