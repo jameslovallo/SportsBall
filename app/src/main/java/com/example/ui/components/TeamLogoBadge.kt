@@ -17,7 +17,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -142,7 +141,7 @@ fun TeamLogoBadge(
       },
       modifier = Modifier.fillMaxSize(),
     ) {
-      val state by painter.state.collectAsState()
+      val state = painter.state
       when (state) {
         is AsyncImagePainter.State.Success -> SubcomposeAsyncImageContent()
         is AsyncImagePainter.State.Loading ->
