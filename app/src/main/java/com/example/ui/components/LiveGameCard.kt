@@ -77,13 +77,15 @@ fun LiveGameCard(
       animationSpec = tween(durationMillis = 450),
       label = "away_win_prob",
     )
-  val awayGradientAlpha = 0.06f + 0.18f * animatedAwayProb
-  val homeGradientAlpha = 0.06f + 0.18f * (1f - animatedAwayProb)
+  val awayWeight = animatedAwayProb
+  val homeWeight = 1f - animatedAwayProb
+  val awayGradientAlpha = 0.03f + 0.22f * awayWeight
+  val homeGradientAlpha = 0.03f + 0.22f * homeWeight
   val awayTint = awayColor.copy(alpha = awayGradientAlpha).compositeOver(neutralSurface)
   val homeTint = homeColor.copy(alpha = homeGradientAlpha).compositeOver(neutralSurface)
   val cardSurfaceBrush = Brush.horizontalGradient(0f to awayTint, 1f to homeTint)
-  val awayGlowAlpha = 0.10f + 0.28f * animatedAwayProb
-  val homeGlowAlpha = 0.10f + 0.28f * (1f - animatedAwayProb)
+  val awayGlowAlpha = 0.42f * awayWeight * (0.3f + 0.7f * awayWeight)
+  val homeGlowAlpha = 0.42f * homeWeight * (0.3f + 0.7f * homeWeight)
 
   ElevatedCard(
     shape = MaterialTheme.shapes.large,
