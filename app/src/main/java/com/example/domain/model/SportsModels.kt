@@ -91,7 +91,18 @@ data class LiveGame(
   val broadcasts: List<BroadcastNetwork>,
   val gameUrl: String?,
   val keyPlays: List<KeyPlay>,
-)
+) {
+  /** Puts the followed team on the left side of the game card and swaps win probabilities to match. */
+  fun withFollowedTeamFirst(teamId: String): LiveGame {
+    if (awayTeam.id == teamId || homeTeam.id != teamId) return this
+    return copy(
+      awayTeam = homeTeam,
+      homeTeam = awayTeam,
+      awayWinProbability = homeWinProbability,
+      homeWinProbability = awayWinProbability,
+    )
+  }
+}
 
 data class NextGameInfo(
   val matchupDisplay: String,

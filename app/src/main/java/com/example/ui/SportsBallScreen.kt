@@ -601,12 +601,13 @@ private fun LazyGridItemScope.DashboardGridItem(
     )
   val liveGame = item.liveGame
   if (liveGame != null) {
+    val displayGame = liveGame.withFollowedTeamFirst(item.team.externalTeamId)
     val isLiveActivityActive =
       (liveGame.eventId in notificationSettings.pinnedEventIds) ||
         (notificationSettings.liveActivityEnabled &&
           liveGame.eventId !in notificationSettings.dismissedEventIds)
     LiveGameSection(
-      game = liveGame,
+      game = displayGame,
       isWideScreen = isWideScreen,
       isExpanded = liveGame.eventId in expandedEventIds,
       isLiveActivityActive = isLiveActivityActive,

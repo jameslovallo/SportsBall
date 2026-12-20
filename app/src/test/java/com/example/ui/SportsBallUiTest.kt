@@ -444,6 +444,56 @@ class SportsBallUiTest {
 
   @Test
   @Config(sdk = [36], qualifiers = "w390dp-h844dp")
+  fun `followed home team appears first in live game card`() {
+    val (baseState, game) = createLiveAndIdleState()
+    val bears =
+      FollowedTeam(
+        id = "espn:football:nfl:3",
+        source = DataSource.ESPN,
+        externalTeamId = "3",
+        sportSlug = "football",
+        leagueSlug = "nfl",
+        sportDisplayName = "American Football",
+        leagueDisplayName = "NFL",
+        name = "Chicago Bears",
+        shortName = "Bears",
+        abbreviation = "CHI",
+        primaryColorHex = "#0B162A",
+        alternateColorHex = null,
+        logoUrl = null,
+      )
+    val state =
+      baseState.copy(
+        followedTeams = listOf(bears),
+        dashboardItems = listOf(TeamDashboardItem(team = bears, liveGame = game)),
+        expandedEventIds = emptySet(),
+      )
+
+    composeTestRule.setContent {
+      SportsBallTheme(dynamicColor = false) {
+        SportsBallScreen(
+          uiState = state,
+          onOpenSearch = {},
+          onCloseSearch = {},
+          onSearchQueryChange = {},
+          onToggleTeamFollow = {},
+          onRequestRemoveTeam = {},
+          onDismissRemoveTeam = {},
+          onConfirmRemoveTeam = {},
+        )
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    val followedTeamLeft =
+      composeTestRule.onNodeWithText("CHI 28%", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
+    val opponentLeft =
+      composeTestRule.onNodeWithText("72% DET", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
+    assertTrue("Followed team should be first on the left", followedTeamLeft < opponentLeft)
+  }
+
+  @Test
+  @Config(sdk = [36], qualifiers = "w390dp-h844dp")
   fun `soccer live game displays Watch the match heading`() {
     val arsenal =
       FollowedTeam(
