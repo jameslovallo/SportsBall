@@ -106,7 +106,10 @@ class SportsBallViewModelTest {
       }
     }
 
-    override suspend fun fetchDashboard(teams: List<FollowedTeam>): List<TeamDashboardItem> {
+    override suspend fun fetchDashboard(
+      teams: List<FollowedTeam>,
+      cachedItems: List<TeamDashboardItem>,
+    ): List<TeamDashboardItem> {
       fetchGate?.await()
       fetchFailure?.let { throw it }
       return teams.map { team ->
@@ -119,8 +122,8 @@ class SportsBallViewModelTest {
               awayTeam = GameTeam(team.externalTeamId, team.name, team.shortName, team.abbreviation, null, team.primaryColorHex, 14, "14", false, true),
               homeTeam = GameTeam("99", "Opponent", "OPP", "OPP", null, "#333333", 7, "7", true, false),
               statusDetail = "2:00 - 2nd",
-              clockDisplay = "2:00 - 2nd",
-              periodDisplay = "2nd",
+              clockDisplay = "Q2 • 2:00",
+              periodDisplay = "Q2",
               awayWinProbability = 0.7f,
               homeWinProbability = 0.3f,
               broadcasts = emptyList(),

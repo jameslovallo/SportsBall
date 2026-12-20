@@ -348,8 +348,8 @@ private fun LiveGameCardPreview() {
               isLeading = false,
             ),
           statusDetail = "8:42 - 3rd Quarter",
-          clockDisplay = "8:42 - 3rd",
-          periodDisplay = "Period 3",
+          clockDisplay = "Q3 • 8:42",
+          periodDisplay = "Q3",
           awayWinProbability = 0.72f,
           homeWinProbability = 0.28f,
           broadcasts = listOf(BroadcastNetwork("CBS"), BroadcastNetwork("Paramount+")),
@@ -359,7 +359,7 @@ private fun LiveGameCardPreview() {
               KeyPlay(
                 id = "1",
                 clockDisplay = "8:55",
-                periodDisplay = "3rd",
+                periodDisplay = "Q3",
                 text = "J. Gibbs 28 yd rush TOUCHDOWN.",
                 isScoringPlay = true,
               )

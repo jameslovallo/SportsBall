@@ -121,12 +121,14 @@ object EspnResponseMapper {
     val period = competition.status?.period ?: 0
     val shortDetail = statusType?.shortDetail?.trim().orEmpty()
     val clockDisplay =
-      when {
-        shortDetail.isNotBlank() -> shortDetail
-        clockRaw.isNotBlank() && period > 0 -> "P$period • $clockRaw"
-        clockRaw.isNotBlank() -> clockRaw
-        else -> statusType?.description ?: "LIVE"
-      }
+      formatGameClock(
+        sportSlug = sportSlug,
+        leagueSlug = leagueSlug,
+        clockRaw = clockRaw,
+        period = period,
+        shortDetail = shortDetail,
+        statusDescription = statusType?.description,
+      )
 
     val (awayProb, homeProb) = computeWinProbabilities(summary, awayScore, homeScore)
 
@@ -142,7 +144,7 @@ object EspnResponseMapper {
         homeTeam.primaryColorHex?.let { put(homeTeam.id, it) }
       }
 
-    val keyPlays = extractKeyPlays(summary, teamColorLookup)
+    val keyPlays = extractKeyPlays(summary, teamColorLookup, sportSlug, leagueSlug)
 
     return LiveGame(
       eventId = eventId,
@@ -152,7 +154,12 @@ object EspnResponseMapper {
       homeTeam = homeTeam,
       statusDetail = statusType?.detail ?: clockDisplay,
       clockDisplay = clockDisplay,
-      periodDisplay = if (period > 0) "Period $period" else "",
+      periodDisplay =
+        if (period > 0) {
+          formatPeriodLabel(sportSlug, leagueSlug, period, statusText = shortDetail)
+        } else {
+          ""
+        },
       awayWinProbability = awayProb,
       homeWinProbability = homeProb,
       broadcasts = broadcasts,
@@ -246,6 +253,8 @@ object EspnResponseMapper {
   fun extractKeyPlays(
     summary: EspnGameSummaryResponse?,
     teamColorLookup: Map<String, String>,
+    sportSlug: String,
+    leagueSlug: String,
   ): List<KeyPlay> {
     if (summary == null) return emptyList()
 
@@ -257,7 +266,13 @@ object EspnResponseMapper {
         KeyPlay(
           id = event.id ?: "soccer-$idx",
           clockDisplay = event.clock?.displayValue ?: "",
-          periodDisplay = event.period?.displayValue ?: "",
+          periodDisplay =
+            formatPeriodLabel(
+              sportSlug = sportSlug,
+              leagueSlug = leagueSlug,
+              period = event.period?.number,
+              rawPeriodText = event.period?.displayValue,
+            ),
           text = text,
           isScoringPlay = event.scoringPlay == true,
           teamId = teamId,
@@ -283,9 +298,12 @@ object EspnResponseMapper {
         if (text.isBlank()) return@mapIndexedNotNull null
         val teamId = play.team?.id
         val periodText =
-          play.period?.displayValue?.takeIf { it.isNotBlank() }
-            ?: play.period?.number?.let { "P$it" }
-            ?: ""
+          formatPeriodLabel(
+            sportSlug = sportSlug,
+            leagueSlug = leagueSlug,
+            period = play.period?.number,
+            rawPeriodText = play.period?.displayValue,
+          )
         val scoreSummary =
           if (play.scoringPlay == true && play.awayScore != null && play.homeScore != null) {
             "${play.awayScore} - ${play.homeScore}"
@@ -305,6 +323,98 @@ object EspnResponseMapper {
       }
       .reversed()
       .take(15)
+  }
+
+  fun formatGameClock(
+    sportSlug: String,
+    leagueSlug: String,
+    clockRaw: String,
+    period: Int,
+    shortDetail: String,
+    statusDescription: String?,
+  ): String {
+    val status = shortDetail.trim().ifBlank { statusDescription?.trim().orEmpty() }
+    if (isNonClockStatus(status)) return status
+
+    val periodLabel =
+      if (period > 0) {
+        formatPeriodLabel(sportSlug, leagueSlug, period, statusText = status)
+      } else {
+        ""
+      }
+    return when {
+      periodLabel.isNotBlank() && clockRaw.isNotBlank() -> "$periodLabel • $clockRaw"
+      periodLabel.isNotBlank() -> periodLabel
+      clockRaw.isNotBlank() -> clockRaw
+      status.isNotBlank() -> status
+      else -> "LIVE"
+    }
+  }
+
+  fun formatPeriodLabel(
+    sportSlug: String,
+    leagueSlug: String,
+    period: Int?,
+    rawPeriodText: String? = null,
+    statusText: String? = null,
+  ): String {
+    if (period == null || period <= 0) {
+      return rawPeriodText?.trim().orEmpty()
+    }
+
+    val sport = sportSlug.trim().lowercase()
+    val league = leagueSlug.trim().lowercase()
+    return when (sport) {
+      "baseball" -> formatInningLabel(period, statusText ?: rawPeriodText)
+      "football", "australian-football", "lacrosse" ->
+        formatOvertimePeriod(period, regulationPeriods = 4, prefix = "Q")
+      "basketball" ->
+        if (league.contains("college")) {
+          formatOvertimePeriod(period, regulationPeriods = 2, prefix = "H")
+        } else {
+          formatOvertimePeriod(period, regulationPeriods = 4, prefix = "Q")
+        }
+      "hockey" -> formatOvertimePeriod(period, regulationPeriods = 3, prefix = "P")
+      "soccer" ->
+        when {
+          period <= 2 -> "H$period"
+          period == 3 -> "ET1"
+          period == 4 -> "ET2"
+          else -> "PEN"
+        }
+      "rugby" -> formatOvertimePeriod(period, regulationPeriods = 2, prefix = "H")
+      else -> formatOvertimePeriod(period, regulationPeriods = 4, prefix = "P")
+    }
+  }
+
+  private fun formatOvertimePeriod(
+    period: Int,
+    regulationPeriods: Int,
+    prefix: String,
+  ): String {
+    if (period <= regulationPeriods) return "$prefix$period"
+    val overtime = period - regulationPeriods
+    return if (overtime == 1) "OT" else "${overtime}OT"
+  }
+
+  private fun formatInningLabel(inning: Int, statusText: String?): String {
+    val status = statusText?.trim().orEmpty()
+    val lower = status.lowercase()
+    val hasHalfInning =
+      lower.contains("top") ||
+        lower.contains("bot") ||
+        lower.contains("mid") ||
+        lower.contains("end")
+    return if (hasHalfInning) status else "Inn $inning"
+  }
+
+  private fun isNonClockStatus(status: String): Boolean {
+    val lower = status.lowercase()
+    return lower.contains("delay") ||
+      lower.contains("postponed") ||
+      lower.contains("suspended") ||
+      lower.contains("canceled") ||
+      lower.contains("cancelled")
   }
 
   private fun extractGameUrl(links: List<EspnLinkDto>?): String? {

@@ -15,5 +15,8 @@ interface SportsRepository {
 
   fun searchTeams(query: String, followedIds: Set<String>): Flow<List<SearchCategoryGroup>>
 
-  suspend fun fetchDashboard(teams: List<FollowedTeam>): List<TeamDashboardItem>
+  suspend fun fetchDashboard(
+    teams: List<FollowedTeam>,
+    cachedItems: List<TeamDashboardItem> = emptyList(),
+  ): List<TeamDashboardItem>
 }

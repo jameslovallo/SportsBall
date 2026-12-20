@@ -8,6 +8,7 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.example.data.local.SharedPreferencesDashboardCacheStore
 import com.example.data.local.SportsBallDatabase
 import com.example.data.remote.NetworkModule
 import com.example.data.remote.PlayStoreLogoResolver
@@ -51,8 +52,11 @@ class ScoreSyncWorker(
         bitmapLoader = NotificationBitmapLoader(okHttpClient),
       )
 
+    val dashboardCacheStore = SharedPreferencesDashboardCacheStore(applicationContext, moshi)
+
     return runCatching {
-        val dashboard = repository.fetchDashboard(followedTeams)
+        val cachedItems = dashboardCacheStore.getDashboardItems()
+        val dashboard = repository.fetchDashboard(followedTeams, cachedItems)
         val liveGames = dashboard.mapNotNull { it.liveGame }
         notificationManager.onDashboardUpdated(liveGames)
         Result.success()

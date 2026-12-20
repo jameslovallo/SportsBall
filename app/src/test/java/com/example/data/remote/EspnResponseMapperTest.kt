@@ -170,7 +170,9 @@ class EspnResponseMapperTest {
     assertFalse(liveGame.homeTeam.isLeading)
     assertEquals(24, liveGame.awayTeam.score)
     assertEquals(17, liveGame.homeTeam.score)
-    assertEquals("8:42 - 3rd", liveGame.clockDisplay)
+    assertEquals("Q3 • 8:42", liveGame.clockDisplay)
+    assertEquals("Q3", liveGame.periodDisplay)
+    assertEquals("Q3", liveGame.keyPlays.first().periodDisplay)
     assertEquals(0.72f, liveGame.awayWinProbability, 0.01f)
     assertEquals(0.28f, liveGame.homeWinProbability, 0.01f)
     assertEquals(listOf("CBS", "Paramount+"), liveGame.broadcasts.map { it.name })
@@ -180,6 +182,35 @@ class EspnResponseMapperTest {
     assertTrue(liveGame.keyPlays.first().isScoringPlay)
     assertEquals("24 - 17", liveGame.keyPlays.first().scoreSummary)
     assertEquals("#0076B6", liveGame.keyPlays.first().teamColorHex)
+  }
+
+  @Test
+  fun `clock labels use sport-specific period units`() {
+    assertEquals(
+      "Q2 • 0:00",
+      EspnResponseMapper.formatGameClock("football", "nfl", "0:00", 2, "Halftime", null),
+    )
+    assertEquals(
+      "P2 • 12:34",
+      EspnResponseMapper.formatGameClock("hockey", "nhl", "12:34", 2, "12:34 - 2nd", null),
+    )
+    assertEquals(
+      "H1 • 67'",
+      EspnResponseMapper.formatGameClock("soccer", "eng.1", "67'", 1, "67'", null),
+    )
+    assertEquals("Q2", EspnResponseMapper.formatPeriodLabel("basketball", "nba", 2))
+    assertEquals(
+      "H2",
+      EspnResponseMapper.formatPeriodLabel("basketball", "mens-college-basketball", 2),
+    )
+    assertEquals("OT", EspnResponseMapper.formatPeriodLabel("football", "nfl", 5))
+    assertEquals("ET1", EspnResponseMapper.formatPeriodLabel("soccer", "eng.1", 3))
+    assertEquals(
+      "Top 5th",
+      EspnResponseMapper.formatGameClock("baseball", "mlb", "", 5, "Top 5th", null),
+    )
+    assertEquals("Inn 5", EspnResponseMapper.formatPeriodLabel("baseball", "mlb", 5, "5th"))
+    assertEquals("Q3", EspnResponseMapper.formatPeriodLabel("football", "nfl", 3, "P3"))
   }
 
   @Test

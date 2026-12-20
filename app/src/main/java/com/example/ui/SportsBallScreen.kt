@@ -877,16 +877,16 @@ private fun previewSampleState(): SportsBallUiState {
       awayTeam = GameTeam("8", "Detroit Lions", "Lions", "DET", null, "#0076B6", 24, "24", false, true),
       homeTeam = GameTeam("3", "Chicago Bears", "Bears", "CHI", null, "#0B162A", 17, "17", true, false),
       statusDetail = "8:42 - 3rd Quarter",
-      clockDisplay = "8:42 - 3rd",
-      periodDisplay = "Period 3",
+      clockDisplay = "Q3 • 8:42",
+      periodDisplay = "Q3",
       awayWinProbability = 0.72f,
       homeWinProbability = 0.28f,
       broadcasts = listOf(BroadcastNetwork("CBS"), BroadcastNetwork("Paramount+")),
       gameUrl = "https://www.espn.com",
       keyPlays =
         listOf(
-          KeyPlay("1", "8:55", "3rd", "J. Gibbs 28 yd rush TOUCHDOWN.", true, "8", "#0076B6", "24 - 17"),
-          KeyPlay("2", "10:12", "3rd", "J. Goff pass complete to A. St. Brown for 16 yds.", false),
+          KeyPlay("1", "8:55", "Q3", "J. Gibbs 28 yd rush TOUCHDOWN.", true, "8", "#0076B6", "24 - 17"),
+          KeyPlay("2", "10:12", "Q3", "J. Goff pass complete to A. St. Brown for 16 yds.", false),
         ),
     )
   return SportsBallUiState(

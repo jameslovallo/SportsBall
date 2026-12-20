@@ -21,8 +21,8 @@ import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SportsScore
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -80,7 +80,11 @@ fun LiveGameDetailsPane(
     }
 
   Column(
-    modifier = modifier.fillMaxWidth().padding(16.dp).testTag("live_game_details_${game.eventId}"),
+    modifier =
+      modifier
+        .fillMaxWidth()
+        .padding(start = 16.dp, top = 24.dp, end = 16.dp, bottom = 16.dp)
+        .testTag("live_game_details_${game.eventId}"),
   ) {
     // Watch the game/match/race/fight section + Live Activity pin toggle
     Row(
@@ -96,34 +100,32 @@ fun LiveGameDetailsPane(
         modifier = Modifier.weight(1f).testTag("heading_watch_the_game_${game.eventId}"),
       )
       if (onToggleLiveActivity != null) {
-        FilterChip(
-          selected = isLiveActivityActive,
+        IconButton(
           onClick = onToggleLiveActivity,
-          leadingIcon = {
-            Icon(
-              imageVector =
-                if (isLiveActivityActive) {
-                  Icons.Rounded.NotificationsActive
-                } else {
-                  Icons.Rounded.NotificationsNone
-                },
-              contentDescription = null,
-              modifier = Modifier.size(16.dp),
-            )
-          },
-          label = {
-            Text(
-              text =
-                if (isLiveActivityActive) {
-                  stringResource(R.string.action_live_activity_pinned)
-                } else {
-                  stringResource(R.string.action_pin_live_activity)
-                },
-              style = MaterialTheme.typography.labelMedium,
-            )
-          },
           modifier = Modifier.testTag("pin_live_activity_${game.eventId}"),
-        )
+        ) {
+          Icon(
+            imageVector =
+              if (isLiveActivityActive) {
+                Icons.Rounded.NotificationsActive
+              } else {
+                Icons.Rounded.NotificationsNone
+              },
+            contentDescription =
+              if (isLiveActivityActive) {
+                stringResource(R.string.action_live_activity_pinned)
+              } else {
+                stringResource(R.string.action_pin_live_activity)
+              },
+            tint =
+              if (isLiveActivityActive) {
+                MaterialTheme.colorScheme.primary
+              } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+              },
+            modifier = Modifier.size(24.dp),
+          )
+        }
       }
     }
     Spacer(modifier = Modifier.height(10.dp))
@@ -146,7 +148,7 @@ fun LiveGameDetailsPane(
       )
     }
 
-    Spacer(modifier = Modifier.height(18.dp))
+    Spacer(modifier = Modifier.height(32.dp))
 
     // Key plays section
     Text(
@@ -377,8 +379,8 @@ private fun LiveGameDetailsPanePreview() {
           awayTeam = GameTeam("8", "Detroit Lions", "Lions", "DET", null, "#0076B6", 24, "24", false, true),
           homeTeam = GameTeam("3", "Chicago Bears", "Bears", "CHI", null, "#0B162A", 17, "17", true, false),
           statusDetail = "8:42 - 3rd",
-          clockDisplay = "8:42 - 3rd",
-          periodDisplay = "3rd",
+          clockDisplay = "Q3 • 8:42",
+          periodDisplay = "Q3",
           awayWinProbability = 0.72f,
           homeWinProbability = 0.28f,
           broadcasts =
@@ -392,7 +394,7 @@ private fun LiveGameDetailsPanePreview() {
               KeyPlay(
                 id = "p1",
                 clockDisplay = "8:55",
-                periodDisplay = "3rd",
+                periodDisplay = "Q3",
                 text = "Jahmyr Gibbs 28 yd rush TOUCHDOWN.",
                 isScoringPlay = true,
                 teamColorHex = "#0076B6",
@@ -401,7 +403,7 @@ private fun LiveGameDetailsPanePreview() {
               KeyPlay(
                 id = "p2",
                 clockDisplay = "10:14",
-                periodDisplay = "3rd",
+                periodDisplay = "Q3",
                 text = "Jared Goff pass complete to Amon-Ra St. Brown for 16 yds.",
                 isScoringPlay = false,
               ),

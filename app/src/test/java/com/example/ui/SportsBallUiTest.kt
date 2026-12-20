@@ -243,7 +243,7 @@ class SportsBallUiTest {
     composeTestRule.onNodeWithTag("vs_label", useUnmergedTree = true).assertIsDisplayed()
     composeTestRule.onNodeWithText("24", useUnmergedTree = true).assertIsDisplayed()
     composeTestRule.onNodeWithText("17", useUnmergedTree = true).assertIsDisplayed()
-    composeTestRule.onNodeWithText("8:42 - 3rd", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Q3 • 8:42", useUnmergedTree = true).assertIsDisplayed()
     composeTestRule.onNodeWithTag("win_probability_bar_401671789", useUnmergedTree = true).assertIsDisplayed()
     composeTestRule.onNodeWithText("Watch the game").assertIsDisplayed()
     composeTestRule.onNodeWithTag("watch_service_row_CBS").assertIsDisplayed()
@@ -636,8 +636,8 @@ class SportsBallUiTest {
         awayTeam = GameTeam("8", "Detroit Lions", "Lions", "DET", null, "#0076B6", 24, "24", false, true),
         homeTeam = GameTeam("3", "Chicago Bears", "Bears", "CHI", null, "#0B162A", 17, "17", true, false),
         statusDetail = "8:42 - 3rd",
-        clockDisplay = "8:42 - 3rd",
-        periodDisplay = "3rd",
+        clockDisplay = "Q3 • 8:42",
+        periodDisplay = "Q3",
         awayWinProbability = 0.72f,
         homeWinProbability = 0.28f,
         broadcasts =

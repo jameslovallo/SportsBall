@@ -147,11 +147,15 @@ class SportsRepositoryImpl(
       }
     }.flowOn(ioDispatcher)
 
-  override suspend fun fetchDashboard(teams: List<FollowedTeam>): List<TeamDashboardItem> {
+  override suspend fun fetchDashboard(
+    teams: List<FollowedTeam>,
+    cachedItems: List<TeamDashboardItem>,
+  ): List<TeamDashboardItem> {
     if (teams.isEmpty()) return emptyList()
 
     return coroutineScope {
       val anyNetworkSuccess = AtomicBoolean(false)
+      val scoreboardFailures = ConcurrentHashMap.newKeySet<Pair<String, String>>()
       val espnLeagues =
         teams
           .filter { it.source == DataSource.ESPN }
@@ -170,6 +174,7 @@ class SportsRepositoryImpl(
                 } catch (ce: CancellationException) {
                   throw ce
                 } catch (_: Exception) {
+                  scoreboardFailures.add(sport to league)
                   emptyList()
                 }
               (sport to league) to events
@@ -243,8 +248,45 @@ class SportsRepositoryImpl(
           .filterNotNull()
           .toMap()
 
+      val cachedByTeamId = cachedItems.associateBy { it.team.id }
+      val cachedLiveByTeamKey: Map<Triple<String, String, String>, LiveGame> =
+        cachedItems
+          .flatMap { item ->
+            val game = item.liveGame ?: return@flatMap emptyList()
+            val sport = item.team.sportSlug
+            val league = item.team.leagueSlug
+            listOf(
+              Triple(sport, league, game.awayTeam.id) to game,
+              Triple(sport, league, game.homeTeam.id) to game,
+            )
+          }
+          .toMap()
+      val unresolvedLiveEventTeamIds =
+        teams.mapNotNull { team ->
+          val eventId = teamToLiveEvent[team.id]?.second?.id
+          if (eventId != null && liveGamesByEventId[eventId] == null) team.id else null
+        }.toSet()
+      val cachedFallbackByTeamId: Map<String, TeamDashboardItem> =
+        teams.mapNotNull { team ->
+          val scoreboardFailed =
+            team.source == DataSource.ESPN &&
+              (team.sportSlug to team.leagueSlug) in scoreboardFailures
+          if (!scoreboardFailed && team.id !in unresolvedLiveEventTeamIds) {
+            return@mapNotNull null
+          }
+          val cachedLiveGame =
+            cachedLiveByTeamKey[Triple(team.sportSlug, team.leagueSlug, team.externalTeamId)]
+          when {
+            cachedLiveGame != null -> team.id to TeamDashboardItem(team = team, liveGame = cachedLiveGame)
+            cachedByTeamId[team.id] != null ->
+              team.id to cachedByTeamId.getValue(team.id).copy(team = team)
+            else -> null
+          }
+        }.toMap()
+
       val idleTeams =
         teams.filter { team ->
+          if (team.id in cachedFallbackByTeamId) return@filter false
           val eventId = teamToLiveEvent[team.id]?.second?.id
           eventId == null || liveGamesByEventId[eventId] == null
         }
@@ -389,6 +431,19 @@ class SportsRepositoryImpl(
       val seenEventIds = mutableSetOf<String>()
 
       for (team in teams) {
+        val cachedFallback = cachedFallbackByTeamId[team.id]
+        if (cachedFallback != null) {
+          val cachedLiveGame = cachedFallback.liveGame
+          if (cachedLiveGame != null) {
+            if (seenEventIds.add(cachedLiveGame.eventId)) {
+              liveItems.add(cachedFallback)
+            }
+          } else {
+            idleItems.add(cachedFallback)
+          }
+          continue
+        }
+
         val eventPair = teamToLiveEvent[team.id]
         val eventId = eventPair?.second?.id
         val liveGame = if (eventId != null) liveGamesByEventId[eventId] else null

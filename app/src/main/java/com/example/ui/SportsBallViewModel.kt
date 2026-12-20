@@ -335,9 +335,11 @@ class SportsBallViewModel(
       val hasCachedDetails = teams.any { team -> cachedDashboardByTeamId[team.id]?.hasDisplayData() == true }
       _uiState.update { it.copy(isLoadingDashboard = !hasCachedDetails) }
       var fetchedFromNetwork = false
+      val cachedItems =
+        teams.mapNotNull { team -> cachedDashboardByTeamId[team.id]?.copy(team = team) }
       val refreshed =
         try {
-          repository.fetchDashboard(teams).also { fetchedFromNetwork = true }
+          repository.fetchDashboard(teams, cachedItems).also { fetchedFromNetwork = true }
         } catch (ce: CancellationException) {
           throw ce
         } catch (_: Exception) {

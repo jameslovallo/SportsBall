@@ -31,7 +31,10 @@ import com.example.data.remote.TheSportsDbSearchTeamsResponse
 import com.example.data.remote.TheSportsDbTeamDto
 import com.example.domain.model.DataSource
 import com.example.domain.model.FollowedTeam
+import com.example.domain.model.GameTeam
 import com.example.domain.model.LeagueDefinition
+import com.example.domain.model.LiveGame
+import com.example.domain.model.TeamDashboardItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -274,6 +277,97 @@ class SportsRepositoryImplTest {
   }
 
   @Test
+  fun `fetchDashboard keeps cached live game when scoreboard request fails`() = runTest {
+    val failingScoreboardApi =
+      object : EspnApiService {
+        override suspend fun getTeams(sport: String, league: String, limit: Int) = fakeEspnApi.getTeams(sport, league, limit)
+
+        override suspend fun getScoreboard(sport: String, league: String): EspnScoreboardResponse =
+          if (league == "nfl") throw IllegalStateException("scoreboard unavailable")
+          else fakeEspnApi.getScoreboard(sport, league)
+
+        override suspend fun getGameSummary(sport: String, league: String, eventId: String) =
+          fakeEspnApi.getGameSummary(sport, league, eventId)
+
+        override suspend fun getTeamDetail(sport: String, league: String, teamId: String) =
+          fakeEspnApi.getTeamDetail(sport, league, teamId)
+
+        override suspend fun getTeamSchedule(sport: String, league: String, teamId: String, season: Int?, seasonType: Int?) =
+          fakeEspnApi.getTeamSchedule(sport, league, teamId, season, seasonType)
+      }
+    val repo =
+      SportsRepositoryImpl(
+        FakeFollowedTeamDao(),
+        failingScoreboardApi,
+        fakeSportsDbApi,
+        testLeagues,
+        Dispatchers.Unconfined,
+      )
+    val lions =
+      FollowedTeam(
+        id = "espn:football:nfl:8",
+        source = DataSource.ESPN,
+        externalTeamId = "8",
+        sportSlug = "football",
+        leagueSlug = "nfl",
+        sportDisplayName = "American Football",
+        leagueDisplayName = "NFL",
+        name = "Detroit Lions",
+        shortName = "Lions",
+        abbreviation = "DET",
+        primaryColorHex = "#0076B6",
+        alternateColorHex = null,
+        logoUrl = null,
+        addedAtMillis = 1L,
+      )
+    val spartans =
+      FollowedTeam(
+        id = "espn:football:college-football:127",
+        source = DataSource.ESPN,
+        externalTeamId = "127",
+        sportSlug = "football",
+        leagueSlug = "college-football",
+        sportDisplayName = "American Football",
+        leagueDisplayName = "NCAA Division 1",
+        name = "Michigan State Spartans",
+        shortName = "Spartans",
+        abbreviation = "MSU",
+        primaryColorHex = "#18453B",
+        alternateColorHex = null,
+        logoUrl = null,
+        addedAtMillis = 2L,
+      )
+    val cachedLiveGame =
+      LiveGame(
+        eventId = "401671789",
+        sportSlug = "football",
+        leagueSlug = "nfl",
+        awayTeam = GameTeam("8", "Detroit Lions", "Lions", "DET", null, "#0076B6", 21, "21", false, true),
+        homeTeam = GameTeam("3", "Chicago Bears", "Bears", "CHI", null, "#0B162A", 14, "14", true, false),
+        statusDetail = "4th Quarter",
+        clockDisplay = "Q4 • 5:10",
+        periodDisplay = "Q4",
+        awayWinProbability = 0.75f,
+        homeWinProbability = 0.25f,
+        broadcasts = emptyList(),
+        gameUrl = null,
+        keyPlays = emptyList(),
+      )
+
+    val dashboard =
+      repo.fetchDashboard(
+        teams = listOf(lions, spartans),
+        cachedItems = listOf(TeamDashboardItem(team = lions, liveGame = cachedLiveGame)),
+      )
+
+    assertEquals("Detroit Lions", dashboard[0].team.name)
+    assertTrue(dashboard[0].isLive)
+    assertEquals("Q4 • 5:10", dashboard[0].liveGame?.clockDisplay)
+    assertEquals("Michigan State Spartans", dashboard[1].team.name)
+    assertFalse(dashboard[1].isLive)
+  }
+
+  @Test
   fun `fetchDashboard puts live games at the top ahead of idle teams`() = runTest {
     val repo = SportsRepositoryImpl(FakeFollowedTeamDao(), fakeEspnApi, fakeSportsDbApi, testLeagues, Dispatchers.Unconfined)
 
@@ -313,7 +407,7 @@ class SportsRepositoryImplTest {
       )
 
     // Spartans added first, Lions second, but Lions has a live game -> Lions MUST be first!
-    val dashboard = repo.fetchDashboard(listOf(spartans, lions))
+    val dashboard = repo.fetchDashboard(listOf(spartans, lions), emptyList())
     assertEquals(2, dashboard.size)
     assertEquals("Detroit Lions", dashboard[0].team.name)
     assertNotNull(dashboard[0].liveGame)
@@ -363,7 +457,7 @@ class SportsRepositoryImplTest {
         logoUrl = null,
       )
 
-    val dashboard = repo.fetchDashboard(listOf(spartans))
+    val dashboard = repo.fetchDashboard(listOf(spartans), emptyList())
     assertEquals(1, dashboard.size)
     assertNull(dashboard[0].nextGame)
     assertTrue(dashboard[0].seasonEnded)
@@ -420,7 +514,7 @@ class SportsRepositoryImplTest {
         logoUrl = null,
       )
 
-    val dashboard = repo.fetchDashboard(listOf(spartans))
+    val dashboard = repo.fetchDashboard(listOf(spartans), emptyList())
     assertEquals(1, dashboard.size)
     assertNull(dashboard[0].nextGame)
     assertTrue(dashboard[0].seasonEnded)
@@ -486,7 +580,7 @@ class SportsRepositoryImplTest {
         logoUrl = null,
       )
 
-    val dashboard = repo.fetchDashboard(listOf(tigers))
+    val dashboard = repo.fetchDashboard(listOf(tigers), emptyList())
     assertEquals(1, dashboard.size)
     assertNull(dashboard[0].nextGame)
     assertTrue(dashboard[0].seasonEnded)
