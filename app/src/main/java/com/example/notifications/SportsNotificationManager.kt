@@ -304,6 +304,11 @@ class SportsNotificationManager(
     val awayColor = resolveColorInt(game.awayTeam.primaryColorHex, isDark = isNight)
     val homeColor = resolveColorInt(game.homeTeam.primaryColorHex, isDark = isNight)
     val baseSurface = ContextCompat.getColor(appContext, R.color.notification_card_surface)
+    val surfaceColor = Color(baseSurface)
+    val awayBarColor =
+      TeamColorUtils.resolveContrastingColor(Color(awayColor), surfaceColor).toArgb()
+    val homeBarColor =
+      TeamColorUtils.resolveContrastingColor(Color(homeColor), surfaceColor).toArgb()
     val primaryText = ContextCompat.getColor(appContext, R.color.notification_text_primary)
     val secondaryText = ContextCompat.getColor(appContext, R.color.notification_text_secondary)
 
@@ -342,8 +347,8 @@ class SportsNotificationManager(
         widthPx = 440,
         heightPx = 14,
         awayProbability = game.awayWinProbability,
-        awayColor = awayColor,
-        homeColor = homeColor,
+        awayColor = awayBarColor,
+        homeColor = homeBarColor,
         trackColor = android.graphics.Color.TRANSPARENT,
       )
 

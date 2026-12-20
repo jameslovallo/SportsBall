@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,20 +54,23 @@ fun LiveGameCard(
   modifier: Modifier = Modifier,
 ) {
   val neutralSurface = MaterialTheme.colorScheme.surfaceContainerHighest
+  val isDarkTheme = isSystemInDarkTheme()
   val awayColor =
     TeamColorUtils.resolveTeamAccentColor(
       primaryHex = game.awayTeam.primaryColorHex,
       alternateHex = null,
-      isDarkTheme = androidx.compose.foundation.isSystemInDarkTheme(),
+      isDarkTheme = isDarkTheme,
       fallback = MaterialTheme.colorScheme.primary,
     )
   val homeColor =
     TeamColorUtils.resolveTeamAccentColor(
       primaryHex = game.homeTeam.primaryColorHex,
       alternateHex = null,
-      isDarkTheme = androidx.compose.foundation.isSystemInDarkTheme(),
+      isDarkTheme = isDarkTheme,
       fallback = MaterialTheme.colorScheme.tertiary,
     )
+  val awayBarColor = TeamColorUtils.resolveContrastingColor(awayColor, neutralSurface)
+  val homeBarColor = TeamColorUtils.resolveContrastingColor(homeColor, neutralSurface)
   val separatorColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
 
   val targetAwayProbability =
@@ -198,8 +202,8 @@ fun LiveGameCard(
         awayAbbreviation = game.awayTeam.abbreviation,
         homeAbbreviation = game.homeTeam.abbreviation,
         awayProbability = animatedAwayProb,
-        awayColor = awayColor,
-        homeColor = homeColor,
+        awayColor = awayBarColor,
+        homeColor = homeBarColor,
         clockDisplay = game.clockDisplay,
         clockTestTag = "game_clock_${game.eventId}",
         modifier = Modifier.fillMaxWidth().testTag("win_probability_bar_${game.eventId}"),
