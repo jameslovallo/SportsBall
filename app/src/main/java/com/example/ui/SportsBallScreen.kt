@@ -22,11 +22,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -40,12 +41,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridItemScope
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragHandle
@@ -376,14 +371,13 @@ private fun DashboardContent(
   modifier: Modifier = Modifier,
 ) {
   val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-  val gridState = rememberLazyGridState()
+  val scrollState = rememberScrollState()
   val hasLiveGames = items.any { it.liveGame != null }
-  // Lazy grids anchor the first visible item by key, so a Live Now section inserted
-  // above the first sport heading stays scrolled out of view. Scroll back to the top
-  // when the Live Now section appears.
+  // The grid anchors scroll by position, so a Live Now section inserted above the first
+  // sport heading stays scrolled out of view. Scroll back to the top when it appears.
   LaunchedEffect(hasLiveGames) {
     if (hasLiveGames) {
-      gridState.scrollToItem(0)
+      scrollState.scrollTo(0)
     }
   }
   Column(modifier = modifier.fillMaxSize()) {
@@ -434,35 +428,24 @@ private fun DashboardContent(
               )
           }
 
-        LazyVerticalGrid(
-          columns = GridCells.Fixed(columns),
-          state = gridState,
-          contentPadding =
-            PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + bottomInset),
-          horizontalArrangement = Arrangement.spacedBy(16.dp),
+        // Build every card up front instead of composing cards lazily while scrolling.
+        Column(
           verticalArrangement = Arrangement.spacedBy(16.dp),
-          modifier = Modifier.fillMaxSize().testTag("dashboard_grid"),
+          modifier =
+            Modifier.fillMaxSize()
+              .testTag("dashboard_grid")
+              .verticalScroll(scrollState)
+              .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + bottomInset),
         ) {
           if (liveItems.isNotEmpty()) {
-            item(key = "heading_live_now", span = { GridItemSpan(maxLineSpan) }) {
-              DashboardSectionHeader(
-                title = stringResource(R.string.heading_live_now),
-                modifier = Modifier.testTag("dashboard_heading_live"),
-              )
-            }
-            items(
-              items = liveItems,
-              key = { item -> "live_${item.liveGame!!.eventId}" },
-              span = { item ->
-                if (item.liveGame!!.eventId in expandedEventIds) {
-                  GridItemSpan(maxLineSpan)
-                } else {
-                  GridItemSpan(1)
-                }
-              },
-            ) { item ->
-              DashboardGridItem(
-                item = item,
+            DashboardSectionHeader(
+              title = stringResource(R.string.heading_live_now),
+              modifier = Modifier.testTag("dashboard_heading_live"),
+            )
+            buildDashboardGridRows(liveItems, columns, expandedEventIds).forEach { row ->
+              DashboardGridRow(
+                items = row,
+                columns = columns,
                 isWideScreen = isWideScreen,
                 expandedEventIds = expandedEventIds,
                 notificationSettings = notificationSettings,
@@ -474,20 +457,15 @@ private fun DashboardContent(
           }
 
           idleGroupsBySport.forEach { (sport, sportItems) ->
-            item(key = "heading_sport_$sport", span = { GridItemSpan(maxLineSpan) }) {
-              DashboardSportHeader(
-                title = sport,
-                onMoveSport = onMoveSport,
-                modifier = Modifier.testTag("dashboard_heading_sport_$sport"),
-              )
-            }
-            items(
-              items = sportItems,
-              key = { item -> "idle_${item.team.id}" },
-              span = { GridItemSpan(1) },
-            ) { item ->
-              DashboardGridItem(
-                item = item,
+            DashboardSportHeader(
+              title = sport,
+              onMoveSport = onMoveSport,
+              modifier = Modifier.testTag("dashboard_heading_sport_$sport"),
+            )
+            sportItems.chunked(columns).forEach { row ->
+              DashboardGridRow(
+                items = row,
+                columns = columns,
                 isWideScreen = isWideScreen,
                 expandedEventIds = expandedEventIds,
                 notificationSettings = notificationSettings,
@@ -499,6 +477,78 @@ private fun DashboardContent(
           }
         }
       }
+    }
+  }
+}
+
+private fun buildDashboardGridRows(
+  items: List<TeamDashboardItem>,
+  columns: Int,
+  expandedEventIds: Set<String>,
+): List<List<TeamDashboardItem>> {
+  val rows = mutableListOf<List<TeamDashboardItem>>()
+  val currentRow = mutableListOf<TeamDashboardItem>()
+  fun flushRow() {
+    if (currentRow.isNotEmpty()) {
+      rows.add(currentRow.toList())
+      currentRow.clear()
+    }
+  }
+  items.forEach { item ->
+    val eventId = item.liveGame?.eventId
+    if (eventId != null && eventId in expandedEventIds) {
+      flushRow()
+      rows.add(listOf(item))
+    } else {
+      currentRow.add(item)
+      if (currentRow.size == columns) flushRow()
+    }
+  }
+  flushRow()
+  return rows
+}
+
+@Composable
+private fun DashboardGridRow(
+  items: List<TeamDashboardItem>,
+  columns: Int,
+  isWideScreen: Boolean,
+  expandedEventIds: Set<String>,
+  notificationSettings: NotificationSettingsState,
+  onRequestRemoveTeam: (FollowedTeam) -> Unit,
+  onToggleLiveGameExpanded: (String) -> Unit,
+  onToggleLiveGamePinned: (String) -> Unit,
+) {
+  val singleEventId = items.singleOrNull()?.liveGame?.eventId
+  if (items.size == 1 && singleEventId != null && singleEventId in expandedEventIds) {
+    DashboardGridItem(
+      item = items[0],
+      isWideScreen = isWideScreen,
+      expandedEventIds = expandedEventIds,
+      notificationSettings = notificationSettings,
+      onRequestRemoveTeam = onRequestRemoveTeam,
+      onToggleLiveGameExpanded = onToggleLiveGameExpanded,
+      onToggleLiveGamePinned = onToggleLiveGamePinned,
+      modifier = Modifier.fillMaxWidth(),
+    )
+  } else {
+    Row(
+      horizontalArrangement = Arrangement.spacedBy(16.dp),
+      modifier = Modifier.fillMaxWidth(),
+    ) {
+      items.forEach { item ->
+        DashboardGridItem(
+          item = item,
+          isWideScreen = isWideScreen,
+          expandedEventIds = expandedEventIds,
+          notificationSettings = notificationSettings,
+          onRequestRemoveTeam = onRequestRemoveTeam,
+          onToggleLiveGameExpanded = onToggleLiveGameExpanded,
+          onToggleLiveGamePinned = onToggleLiveGamePinned,
+          modifier = Modifier.weight(1f),
+        )
+      }
+      repeat(columns - items.size) { Spacer(modifier = Modifier.weight(1f)) }
     }
   }
 }
@@ -582,7 +632,7 @@ private fun SportDragHandle(
 }
 
 @Composable
-private fun LazyGridItemScope.DashboardGridItem(
+private fun DashboardGridItem(
   item: TeamDashboardItem,
   isWideScreen: Boolean,
   expandedEventIds: Set<String>,
@@ -590,15 +640,8 @@ private fun LazyGridItemScope.DashboardGridItem(
   onRequestRemoveTeam: (FollowedTeam) -> Unit,
   onToggleLiveGameExpanded: (String) -> Unit,
   onToggleLiveGamePinned: (String) -> Unit,
+  modifier: Modifier = Modifier,
 ) {
-  val placementAnim =
-    Modifier.animateItem(
-      placementSpec =
-        spring(
-          dampingRatio = Spring.DampingRatioLowBouncy,
-          stiffness = Spring.StiffnessMediumLow,
-        )
-    )
   val liveGame = item.liveGame
   if (liveGame != null) {
     val displayGame = liveGame.withFollowedTeamFirst(item.team.externalTeamId)
@@ -613,7 +656,7 @@ private fun LazyGridItemScope.DashboardGridItem(
       isLiveActivityActive = isLiveActivityActive,
       onToggleExpanded = { onToggleLiveGameExpanded(liveGame.eventId) },
       onToggleLiveActivity = { onToggleLiveGamePinned(liveGame.eventId) },
-      modifier = placementAnim,
+      modifier = modifier,
     )
   } else {
     IdleTeamCard(
@@ -622,7 +665,7 @@ private fun LazyGridItemScope.DashboardGridItem(
       nextGame = item.nextGame,
       seasonEnded = item.seasonEnded,
       onLongPress = { onRequestRemoveTeam(item.team) },
-      modifier = placementAnim,
+      modifier = modifier,
     )
   }
 }

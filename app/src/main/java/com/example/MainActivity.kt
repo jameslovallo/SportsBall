@@ -5,6 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.Coil
+import coil.ImageLoader
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
 import com.example.data.local.SharedPreferencesDashboardCacheStore
 import com.example.data.local.SportsBallDatabase
 import com.example.data.remote.NetworkModule
@@ -27,6 +31,21 @@ class MainActivity : ComponentActivity() {
 
     val database = SportsBallDatabase.getInstance(applicationContext)
     val okHttpClient = NetworkModule.createOkHttpClient()
+    // Keep team and network logos in memory and on disk so all cards reuse them.
+    Coil.setImageLoader(
+      ImageLoader.Builder(applicationContext)
+        .respectCacheHeaders(false)
+        .memoryCache {
+          MemoryCache.Builder(applicationContext).maxSizePercent(0.25).build()
+        }
+        .diskCache {
+          DiskCache.Builder()
+            .directory(applicationContext.cacheDir.resolve("image_cache"))
+            .maxSizePercent(0.05)
+            .build()
+        }
+        .build()
+    )
     val moshi = NetworkModule.createMoshi()
     val dashboardCacheStore = SharedPreferencesDashboardCacheStore(applicationContext, moshi)
     val sportOrderStore = SharedPreferencesSportOrderStore(applicationContext)
