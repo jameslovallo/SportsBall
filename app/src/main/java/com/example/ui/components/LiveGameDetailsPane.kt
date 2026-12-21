@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,7 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +43,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
 import com.example.R
+import com.example.data.remote.BroadcastServiceCatalog
 import com.example.domain.model.BroadcastNetwork
 import com.example.domain.model.EventNoun
 import com.example.domain.model.GameTeam
@@ -56,10 +60,12 @@ fun LiveGameDetailsPane(
   onToggleLiveActivity: (() -> Unit)? = null,
   modifier: Modifier = Modifier,
 ) {
-  val uriHandler = LocalUriHandler.current
+  val context = LocalContext.current
   val watchServices =
     if (game.broadcasts.isNotEmpty()) {
       game.broadcasts
+        .map { BroadcastServiceCatalog.translateToStreamingApp(it) }
+        .distinctBy { it.name.trim().lowercase() }
     } else if (!game.gameUrl.isNullOrBlank()) {
       listOf(
         BroadcastNetwork(
@@ -136,7 +142,7 @@ fun LiveGameDetailsPane(
           WatchServiceRow(
             network = network,
             gameUrl = game.gameUrl,
-            onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } },
+            onWatch = { openWatchService(context, network, game.gameUrl) },
           )
         }
       }
@@ -180,7 +186,7 @@ fun LiveGameDetailsPane(
 private fun WatchServiceRow(
   network: BroadcastNetwork,
   gameUrl: String?,
-  onOpenUrl: (String) -> Unit,
+  onWatch: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   // Prefer the broadcaster's own watch destination; use the game link only when the
@@ -228,9 +234,9 @@ private fun WatchServiceRow(
         }
       }
 
-      if (!watchTargetUrl.isNullOrBlank()) {
+      if (!watchTargetUrl.isNullOrBlank() || !network.playStorePackageId.isNullOrBlank()) {
         FilledTonalButton(
-          onClick = { onOpenUrl(watchTargetUrl) },
+          onClick = onWatch,
           contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
           modifier = Modifier.testTag("watch_action_${network.name}"),
         ) {
@@ -248,6 +254,39 @@ private fun WatchServiceRow(
       }
     }
   }
+}
+
+/**
+ * Opens the streaming app directly when it is installed. If the app is missing, opens its Play
+ * Store page. Falls back to the service web URL only when there is no app package.
+ */
+private fun openWatchService(context: Context, network: BroadcastNetwork, fallbackUrl: String?) {
+  val packageId = network.playStorePackageId?.takeIf { it.isNotBlank() }
+  if (packageId != null) {
+    val launchIntent = context.packageManager.getLaunchIntentForPackage(packageId)
+    if (launchIntent != null) {
+      launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      if (runCatching { context.startActivity(launchIntent) }.isSuccess) return
+    }
+    val marketIntent =
+      Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageId")).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+    if (runCatching { context.startActivity(marketIntent) }.isSuccess) return
+    val storeWebIntent =
+      Intent(
+          Intent.ACTION_VIEW,
+          Uri.parse("https://play.google.com/store/apps/details?id=$packageId"),
+        )
+        .apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+    if (runCatching { context.startActivity(storeWebIntent) }.isSuccess) return
+  }
+  val url = network.serviceUrl ?: fallbackUrl ?: return
+  val webIntent =
+    Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+  runCatching { context.startActivity(webIntent) }
 }
 
 @Composable

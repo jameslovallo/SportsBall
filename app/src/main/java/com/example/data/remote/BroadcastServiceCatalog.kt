@@ -1,5 +1,7 @@
 package com.example.data.remote
 
+import com.example.domain.model.BroadcastNetwork
+
 data class BroadcastServiceInfo(
   val playStorePackageId: String?,
   val domain: String,
@@ -64,12 +66,58 @@ object BroadcastServiceCatalog {
       "sportsnet" to BroadcastServiceInfo("ca.sportsnet.app", "sportsnet.ca", "https://www.sportsnetplus.ca/"),
     )
 
+  // Broadcast networks map to the streaming app that carries their live content, so
+  // where-to-watch shows streaming apps (NBC -> Peacock, CBS -> Paramount+).
+  private val streamingTranslations: Map<String, String> =
+    mapOf(
+      "nbc" to "peacock",
+      "nbc sports" to "peacock",
+      "usa network" to "peacock",
+      "cbs" to "paramount+",
+      "cbs sports network" to "paramount+",
+      "cbssn" to "paramount+",
+      "fox" to "fox sports",
+      "fs1" to "fox sports",
+      "fs2" to "fox sports",
+      "btn" to "fox sports",
+      "big ten network" to "fox sports",
+      "abc" to "hulu",
+      "tnt" to "max",
+      "tbs" to "max",
+      "trutv" to "max",
+    )
+
+  private val streamingDisplayNames: Map<String, String> =
+    mapOf(
+      "peacock" to "Peacock",
+      "paramount+" to "Paramount+",
+      "fox sports" to "FOX Sports",
+      "hulu" to "Hulu",
+      "max" to "Max",
+    )
+
   fun find(networkName: String): BroadcastServiceInfo? {
     val normalized = networkName.trim().lowercase()
     exactMatches[normalized]?.let { return it }
     return exactMatches.entries
       .firstOrNull { (key, _) -> normalized.contains(key) || key.contains(normalized) }
       ?.value
+  }
+
+  /**
+   * Replaces a broadcast network with the streaming app that carries it. Names that are
+   * already streaming apps, or have no known streaming home, are returned unchanged.
+   */
+  fun translateToStreamingApp(network: BroadcastNetwork): BroadcastNetwork {
+    val normalized = network.name.trim().lowercase()
+    val canonicalKey = streamingTranslations[normalized] ?: return network
+    val info = exactMatches[canonicalKey] ?: return network
+    val displayName = streamingDisplayNames[canonicalKey] ?: return network
+    return network.copy(
+      name = displayName,
+      playStorePackageId = info.playStorePackageId,
+      serviceUrl = info.watchUrl,
+    )
   }
 
   fun fallbackDomain(networkName: String): String {

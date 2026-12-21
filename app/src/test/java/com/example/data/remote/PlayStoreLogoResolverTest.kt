@@ -80,4 +80,18 @@ class PlayStoreLogoResolverTest {
     assertEquals("com.cbs.app", BroadcastServiceCatalog.find("Paramount+")?.playStorePackageId)
     assertEquals("com.peacocktv.peacockandroid", BroadcastServiceCatalog.find("Peacock")?.playStorePackageId)
   }
+
+  @Test
+  fun `BroadcastServiceCatalog translates broadcast networks to their streaming apps`() {
+    val nbc = BroadcastServiceCatalog.translateToStreamingApp(BroadcastNetwork(name = "NBC"))
+    assertEquals("Peacock", nbc.name)
+    assertEquals("com.peacocktv.peacockandroid", nbc.playStorePackageId)
+
+    val cbs = BroadcastServiceCatalog.translateToStreamingApp(BroadcastNetwork(name = "CBS"))
+    assertEquals("Paramount+", cbs.name)
+    assertEquals("com.cbs.app", cbs.playStorePackageId)
+
+    val alreadyStreaming = BroadcastServiceCatalog.translateToStreamingApp(BroadcastNetwork(name = "ESPN+"))
+    assertEquals("ESPN+", alreadyStreaming.name)
+  }
 }

@@ -17,17 +17,18 @@ class PlayStoreLogoResolver(
   private val logoCache = ConcurrentHashMap<String, String>()
 
   override suspend fun resolve(network: BroadcastNetwork): BroadcastNetwork {
-    val serviceInfo = BroadcastServiceCatalog.find(network.name)
-    val packageId = network.playStorePackageId ?: serviceInfo?.playStorePackageId
+    val streamingNetwork = BroadcastServiceCatalog.translateToStreamingApp(network)
+    val serviceInfo = BroadcastServiceCatalog.find(streamingNetwork.name)
+    val packageId = streamingNetwork.playStorePackageId ?: serviceInfo?.playStorePackageId
     val serviceUrl =
-      network.serviceUrl
+      streamingNetwork.serviceUrl
         ?: serviceInfo?.watchUrl
         ?: packageId?.let { "https://play.google.com/store/apps/details?id=$it" }
 
-    val cacheKey = packageId ?: network.name.trim().lowercase()
+    val cacheKey = packageId ?: streamingNetwork.name.trim().lowercase()
     val cachedLogo = logoCache[cacheKey]
     if (cachedLogo != null) {
-      return network.copy(
+      return streamingNetwork.copy(
         logoUrl = cachedLogo,
         playStorePackageId = packageId,
         serviceUrl = serviceUrl,
@@ -44,13 +45,14 @@ class PlayStoreLogoResolver(
     val resolvedLogo =
       fetchedPlayStoreLogo
         ?: run {
-          val domain = serviceInfo?.domain ?: BroadcastServiceCatalog.fallbackDomain(network.name)
+          val domain =
+            serviceInfo?.domain ?: BroadcastServiceCatalog.fallbackDomain(streamingNetwork.name)
           "https://www.google.com/s2/favicons?domain=$domain&sz=128"
         }
 
     logoCache[cacheKey] = resolvedLogo
 
-    return network.copy(
+    return streamingNetwork.copy(
       logoUrl = resolvedLogo,
       playStorePackageId = packageId,
       serviceUrl = serviceUrl,

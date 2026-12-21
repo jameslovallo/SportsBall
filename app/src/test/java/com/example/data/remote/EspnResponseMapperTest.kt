@@ -175,7 +175,8 @@ class EspnResponseMapperTest {
     assertEquals("Q3", liveGame.keyPlays.first().periodDisplay)
     assertEquals(0.72f, liveGame.awayWinProbability, 0.01f)
     assertEquals(0.28f, liveGame.homeWinProbability, 0.01f)
-    assertEquals(listOf("CBS", "Paramount+"), liveGame.broadcasts.map { it.name })
+    // CBS translates to its streaming app (Paramount+), and the duplicate row is removed.
+    assertEquals(listOf("Paramount+"), liveGame.broadcasts.map { it.name })
     assertEquals("https://www.espn.com/nfl/game/_/gameId/401671789", liveGame.gameUrl)
     // Reversed so latest scoring play is first
     assertEquals(2, liveGame.keyPlays.size)
@@ -591,7 +592,7 @@ class EspnResponseMapperTest {
     assertEquals("vs Ohio State", next!!.matchupDisplay)
     assertEquals("https://a.espncdn.com/i/teamlogos/ncaa/500/194.png", next.opponentLogoUrl)
     assertEquals("Ohio State Buckeyes", next.opponentName)
-    assertEquals("Fox, ESPN", next.watchDisplay)
+    assertEquals("FOX Sports, ESPN", next.watchDisplay)
   }
 
   @Test

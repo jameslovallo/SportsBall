@@ -229,23 +229,27 @@ object EspnResponseMapper {
     summaryCompetition: EspnCompetitionDto?,
   ): List<BroadcastNetwork> {
     val result = linkedMapOf<String, BroadcastNetwork>()
+    fun add(rawName: String?, market: String?) {
+      val clean = rawName?.trim().orEmpty()
+      if (clean.isBlank()) return
+      val translated =
+        BroadcastServiceCatalog.translateToStreamingApp(
+          BroadcastNetwork(name = clean, market = market)
+        )
+      val key = translated.name.trim().lowercase()
+      if (!result.containsKey(key)) {
+        result[key] = translated
+      }
+    }
     val allBroadcasts = competition.broadcasts.orEmpty() + summaryCompetition?.broadcasts.orEmpty()
     for (b in allBroadcasts) {
       if (b.type?.shortName.equals("Radio", ignoreCase = true)) continue
-      val names = b.names.orEmpty() + listOfNotNull(b.media?.shortName)
-      for (name in names) {
-        val clean = name.trim()
-        if (clean.isNotBlank() && !result.containsKey(clean.lowercase())) {
-          result[clean.lowercase()] = BroadcastNetwork(name = clean, market = b.market)
-        }
-      }
+      b.names.orEmpty().forEach { name -> add(name, b.market) }
+      add(b.media?.shortName, b.market)
     }
     val allGeo = competition.geoBroadcasts.orEmpty() + summaryCompetition?.geoBroadcasts.orEmpty()
     for (geo in allGeo) {
-      val clean = geo.media?.shortName?.trim().orEmpty()
-      if (clean.isNotBlank() && !result.containsKey(clean.lowercase())) {
-        result[clean.lowercase()] = BroadcastNetwork(name = clean, market = geo.type?.shortName)
-      }
+      add(geo.media?.shortName, geo.type?.shortName)
     }
     return result.values.toList()
   }
@@ -728,7 +732,6 @@ object EspnResponseMapper {
         .map { it.name.trim() }
         .filter { it.isNotBlank() }
         .distinct()
-        .take(3)
         .joinToString(", ")
         .takeIf { it.isNotBlank() }
 
