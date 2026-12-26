@@ -58,7 +58,10 @@ class ScoreSyncWorker(
         val cachedItems = dashboardCacheStore.getDashboardItems()
         val dashboard = repository.fetchDashboard(followedTeams, cachedItems)
         val liveGames = dashboard.mapNotNull { it.liveGame }
-        notificationManager.onDashboardUpdated(liveGames)
+        notificationManager.onDashboardUpdated(
+          liveGames = liveGames,
+          trackedTeamIds = followedTeams.map { it.externalTeamId }.toSet(),
+        )
         Result.success()
       }
       .getOrElse { Result.retry() }

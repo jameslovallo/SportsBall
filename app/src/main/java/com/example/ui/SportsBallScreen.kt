@@ -292,6 +292,7 @@ fun SportsBallScreen(
       } else {
         DashboardContent(
           items = uiState.dashboardItems,
+          followedTeamIds = uiState.followedTeams.map { it.externalTeamId }.toSet(),
           sportOrder = uiState.sportOrder,
           expandedEventIds = uiState.expandedEventIds,
           notificationSettings = uiState.notificationSettings,
@@ -358,6 +359,7 @@ fun SportsBallScreen(
 @Composable
 private fun DashboardContent(
   items: List<TeamDashboardItem>,
+  followedTeamIds: Set<String>,
   sportOrder: List<String>,
   expandedEventIds: Set<String>,
   notificationSettings: NotificationSettingsState,
@@ -448,6 +450,7 @@ private fun DashboardContent(
                 columns = columns,
                 isWideScreen = isWideScreen,
                 expandedEventIds = expandedEventIds,
+                followedTeamIds = followedTeamIds,
                 notificationSettings = notificationSettings,
                 onRequestRemoveTeam = onRequestRemoveTeam,
                 onToggleLiveGameExpanded = onToggleLiveGameExpanded,
@@ -468,6 +471,7 @@ private fun DashboardContent(
                 columns = columns,
                 isWideScreen = isWideScreen,
                 expandedEventIds = expandedEventIds,
+                followedTeamIds = followedTeamIds,
                 notificationSettings = notificationSettings,
                 onRequestRemoveTeam = onRequestRemoveTeam,
                 onToggleLiveGameExpanded = onToggleLiveGameExpanded,
@@ -514,6 +518,7 @@ private fun DashboardGridRow(
   columns: Int,
   isWideScreen: Boolean,
   expandedEventIds: Set<String>,
+  followedTeamIds: Set<String>,
   notificationSettings: NotificationSettingsState,
   onRequestRemoveTeam: (FollowedTeam) -> Unit,
   onToggleLiveGameExpanded: (String) -> Unit,
@@ -525,6 +530,7 @@ private fun DashboardGridRow(
       item = items[0],
       isWideScreen = isWideScreen,
       expandedEventIds = expandedEventIds,
+      followedTeamIds = followedTeamIds,
       notificationSettings = notificationSettings,
       onRequestRemoveTeam = onRequestRemoveTeam,
       onToggleLiveGameExpanded = onToggleLiveGameExpanded,
@@ -541,6 +547,7 @@ private fun DashboardGridRow(
           item = item,
           isWideScreen = isWideScreen,
           expandedEventIds = expandedEventIds,
+          followedTeamIds = followedTeamIds,
           notificationSettings = notificationSettings,
           onRequestRemoveTeam = onRequestRemoveTeam,
           onToggleLiveGameExpanded = onToggleLiveGameExpanded,
@@ -636,6 +643,7 @@ private fun DashboardGridItem(
   item: TeamDashboardItem,
   isWideScreen: Boolean,
   expandedEventIds: Set<String>,
+  followedTeamIds: Set<String>,
   notificationSettings: NotificationSettingsState,
   onRequestRemoveTeam: (FollowedTeam) -> Unit,
   onToggleLiveGameExpanded: (String) -> Unit,
@@ -644,7 +652,10 @@ private fun DashboardGridItem(
 ) {
   val liveGame = item.liveGame
   if (liveGame != null) {
-    val displayGame = liveGame.withFollowedTeamFirst(item.team.externalTeamId)
+    val trackedIds =
+      if (item.team.externalTeamId in followedTeamIds) followedTeamIds
+      else followedTeamIds + item.team.externalTeamId
+    val displayGame = liveGame.withTrackedTeamsFirst(trackedIds)
     val isLiveActivityActive =
       (liveGame.eventId in notificationSettings.pinnedEventIds) ||
         (notificationSettings.liveActivityEnabled &&

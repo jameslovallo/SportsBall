@@ -315,8 +315,9 @@ class SportsBallViewModel(
 
   private fun syncNotificationsNow() {
     viewModelScope.launch {
-      val liveGames = _uiState.value.dashboardItems.mapNotNull { it.liveGame }
-      notifyDashboardUpdated(liveGames)
+      val state = _uiState.value
+      val liveGames = state.dashboardItems.mapNotNull { it.liveGame }
+      notifyDashboardUpdated(liveGames, state.followedTeams.map { it.externalTeamId }.toSet())
       _uiState.update { it.copy(notificationSettings = notificationCoordinator.currentSettings()) }
     }
   }
@@ -354,7 +355,7 @@ class SportsBallViewModel(
         dashboardCacheStore.saveDashboardItems(sorted)
       }
       val liveGames = sorted.mapNotNull { it.liveGame }
-      notifyDashboardUpdated(liveGames)
+      notifyDashboardUpdated(liveGames, teams.map { it.externalTeamId }.toSet())
       _uiState.update {
         it.copy(
           isLoadingDashboard = false,
@@ -367,9 +368,12 @@ class SportsBallViewModel(
     }
   }
 
-  private suspend fun notifyDashboardUpdated(liveGames: List<LiveGame>) {
+  private suspend fun notifyDashboardUpdated(
+    liveGames: List<LiveGame>,
+    trackedTeamIds: Set<String> = emptySet(),
+  ) {
     try {
-      notificationCoordinator.onDashboardUpdated(liveGames)
+      notificationCoordinator.onDashboardUpdated(liveGames, trackedTeamIds)
     } catch (ce: CancellationException) {
       throw ce
     } catch (_: Exception) {

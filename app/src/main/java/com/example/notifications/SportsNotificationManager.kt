@@ -43,7 +43,10 @@ interface NotificationCoordinator {
 
   fun unpinLiveGame(eventId: String)
 
-  suspend fun onDashboardUpdated(liveGames: List<LiveGame>)
+  suspend fun onDashboardUpdated(
+    liveGames: List<LiveGame>,
+    trackedTeamIds: Set<String> = emptySet(),
+  )
 }
 
 class NoOpNotificationCoordinator : NotificationCoordinator {
@@ -79,7 +82,10 @@ class NoOpNotificationCoordinator : NotificationCoordinator {
       )
   }
 
-  override suspend fun onDashboardUpdated(liveGames: List<LiveGame>) = Unit
+  override suspend fun onDashboardUpdated(
+    liveGames: List<LiveGame>,
+    trackedTeamIds: Set<String>,
+  ) = Unit
 }
 
 class SportsNotificationManager(
@@ -169,7 +175,10 @@ class SportsNotificationManager(
     cancelLiveNotification(eventId)
   }
 
-  override suspend fun onDashboardUpdated(liveGames: List<LiveGame>) {
+  override suspend fun onDashboardUpdated(
+    liveGames: List<LiveGame>,
+    trackedTeamIds: Set<String>,
+  ) {
     val distinctGames = liveGames.distinctBy { it.eventId }
     val activeEventIds = distinctGames.map { it.eventId }.toSet()
     preferencesStore.clearDismissedIfNotLive(activeEventIds)
@@ -201,7 +210,7 @@ class SportsNotificationManager(
       .forEach { cancelLiveNotification(it.eventId) }
 
     liveTargetGames.forEach { game ->
-      postLiveActivityNotification(game, settings.liveActivityStyle)
+      postLiveActivityNotification(game.withTrackedTeamsFirst(trackedTeamIds), settings.liveActivityStyle)
     }
   }
 

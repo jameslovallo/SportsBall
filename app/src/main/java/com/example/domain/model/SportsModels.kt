@@ -93,8 +93,22 @@ data class LiveGame(
   val keyPlays: List<KeyPlay>,
 ) {
   /** Puts the followed team on the left side of the game card and swaps win probabilities to match. */
-  fun withFollowedTeamFirst(teamId: String): LiveGame {
-    if (awayTeam.id == teamId || homeTeam.id != teamId) return this
+  fun withFollowedTeamFirst(teamId: String): LiveGame = withTrackedTeamsFirst(setOf(teamId))
+
+  /**
+   * Puts the tracked team on the left side and swaps win probabilities to match. If both teams are
+   * tracked, the team that comes first alphabetically goes on the left.
+   */
+  fun withTrackedTeamsFirst(trackedTeamIds: Set<String>): LiveGame {
+    val awayTracked = awayTeam.id in trackedTeamIds
+    val homeTracked = homeTeam.id in trackedTeamIds
+    val putHomeFirst =
+      when {
+        homeTracked && !awayTracked -> true
+        awayTracked && homeTracked -> homeTeam.name.lowercase() < awayTeam.name.lowercase()
+        else -> false
+      }
+    if (!putHomeFirst) return this
     return copy(
       awayTeam = homeTeam,
       homeTeam = awayTeam,

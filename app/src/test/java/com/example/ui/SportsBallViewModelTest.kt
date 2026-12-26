@@ -277,7 +277,7 @@ class SportsBallViewModelTest {
     val repo = FakeSportsRepository().apply { liveTeamIds = setOf("espn:football:nfl:8") }
     val failingCoordinator =
       object : NotificationCoordinator by NoOpNotificationCoordinator() {
-        override suspend fun onDashboardUpdated(liveGames: List<LiveGame>) {
+        override suspend fun onDashboardUpdated(liveGames: List<LiveGame>, trackedTeamIds: Set<String>) {
           throw IllegalStateException("Notification sync failed")
         }
       }
@@ -391,7 +391,7 @@ class SportsBallViewModelTest {
           state = state.copy(pinnedEventIds = state.pinnedEventIds - eventId, dismissedEventIds = state.dismissedEventIds + eventId)
         }
 
-        override suspend fun onDashboardUpdated(liveGames: List<LiveGame>) {
+        override suspend fun onDashboardUpdated(liveGames: List<LiveGame>, trackedTeamIds: Set<String>) {
           recordedUpdates += liveGames
         }
       }
