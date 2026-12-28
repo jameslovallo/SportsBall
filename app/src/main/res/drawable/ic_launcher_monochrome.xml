@@ -9,8 +9,8 @@
         android:rotation="-35"
         android:scaleX="0.72"
         android:scaleY="0.72"
-        android:translateX="54"
-        android:translateY="57.5">
+        android:translateX="56.2"
+        android:translateY="56.15">
         <path
             android:pathData="M 22.6 -26.2 C 21.8 -28.4 22.5 -30.4 24.6 -30.5 C 26.7 -30.5 27.5 -28.4 27.1 -26.4"
             android:fillColor="#00000000"

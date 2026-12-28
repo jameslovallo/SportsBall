@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SportsBall launcher foreground: a gradient-driven speed cleat.
      The artwork uses local shoe coordinates; the group rotates it -35 degrees
-     to match the diagonal pose of the previous shoe_cleats icon. -->
+     to match the diagonal pose of the previous shoe_cleats icon. The translate
+     is shifted toward the heel so the toe and heel sit about the same distance
+     from the edge of the circular mask. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
@@ -12,8 +14,8 @@
         android:rotation="-35"
         android:scaleX="0.72"
         android:scaleY="0.72"
-        android:translateX="54"
-        android:translateY="57.5">
+        android:translateX="56.2"
+        android:translateY="56.15">
         <!-- heel pull tab -->
         <path
             android:pathData="M 22.6 -26.2 C 21.8 -28.4 22.5 -30.4 24.6 -30.5 C 26.7 -30.5 27.5 -28.4 27.1 -26.4"
